@@ -1,0 +1,3969 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CATAN — Edição de Colecionador Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --wood-dark: #3b1908;
+      --wood-mid: #6b2f10;
+      --wood-light: #9a4b1f;
+      --parchment: #fdf6e3;
+      --parchment-dark: #f3e2bc;
+      --ocean-deep: #0b4a6f;
+      --ocean-mid: #0e7490;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      /* Mesa física de nogueira/mogno com vinheta quente */
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(180, 110, 48, 0.22) 0%, rgba(28, 12, 5, 0.85) 72%, #140803 100%),
+        repeating-linear-gradient(90deg, #2b1207 0px, #341609 18px, #261006 36px, #3b190a 58px);
+      color: #fef3c7;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .wood-panel {
+      background:
+        linear-gradient(180deg, rgba(255, 215, 130, 0.08) 0%, rgba(0, 0, 0, 0.25) 100%),
+        repeating-linear-gradient(90deg, #4b200c 0px, #58260f 24px, #3e1909 48px);
+      border: 2px solid #b8860b;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 232, 168, 0.35),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.55),
+        0 10px 26px rgba(0, 0, 0, 0.55);
+    }
+
+    .parchment-card {
+      background: radial-gradient(circle at 50% 20%, #fffdf6 0%, #f7e8c8 70%, #ebd3a2 100%);
+      border: 2px solid #9a6518;
+      color: #3b1908;
+      box-shadow:
+        inset 0 0 0 2px rgba(184, 134, 11, 0.35),
+        0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Cartas colecionáveis táteis na mão do jogador */
+    .collector-card {
+      position: relative;
+      background: linear-gradient(180deg, #fffdf7 0%, #f5e5c2 100%);
+      border: 1.5px solid #a87624;
+      border-radius: 10px;
+      box-shadow:
+        0 2px 0 #784f12,
+        0 4px 8px rgba(0, 0, 0, 0.45),
+        inset 0 0 0 1px rgba(255, 248, 220, 0.9);
+      overflow: hidden;
+      transition: transform 0.12s ease;
+    }
+    .collector-card:active {
+      transform: translateY(1px);
+    }
+    .collector-card::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px solid rgba(180, 128, 36, 0.38);
+      border-radius: 7px;
+      pointer-events: none;
+    }
+
+    .brass-badge {
+      background: linear-gradient(145deg, #f6d365 0%, #b8860b 55%, #7a5204 100%);
+      border: 1px solid #fef08a;
+      color: #291002;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.5);
+    }
+
+    .gilded-dev-card {
+      background: linear-gradient(160deg, #fffaf0 0%, #f3dfb3 65%, #e4c580 100%);
+      border: 2px solid #a16207;
+      box-shadow:
+        inset 0 0 0 2px rgba(251, 191, 36, 0.45),
+        0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    @keyframes robberAura {
+      0%, 100% { opacity: 0.45; transform: scale(0.94); }
+      50% { opacity: 0.85; transform: scale(1.12); }
+    }
+    .robber-aura {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: robberAura 1.8s infinite ease-in-out;
+    }
+
+    .btn-wood {
+      min-height: 44px;
+      min-width: 44px;
+      background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+      border: 1.5px solid #fbbf24;
+      color: #fef3c7;
+      box-shadow: 0 3px 0 #451a03, 0 4px 10px rgba(0,0,0,0.35);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .btn-wood:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #451a03;
+    }
+    .btn-wood:disabled {
+      opacity: 0.42;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .btn-emerald {
+      min-height: 44px;
+      min-width: 44px;
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+      border: 1.5px solid #6ee7b7;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #064e3b, 0 4px 10px rgba(0,0,0,0.35);
+      transition: transform 0.08s ease;
+    }
+    .btn-emerald:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #064e3b;
+    }
+    .btn-emerald:disabled {
+      opacity: 0.42;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .btn-amber {
+      min-height: 44px;
+      min-width: 44px;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border: 1.5px solid #fde68a;
+      color: #291002;
+      box-shadow: 0 3px 0 #78350f, 0 4px 10px rgba(0,0,0,0.35);
+      transition: transform 0.08s ease;
+    }
+    .btn-amber:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #78350f;
+    }
+    .btn-amber:disabled {
+      opacity: 0.42;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    /* Animações */
+    @keyframes pulseTarget {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.22); opacity: 0.6; }
+    }
+    .svg-target {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseTarget 1.15s infinite ease-in-out;
+      cursor: pointer;
+    }
+
+    @keyframes diceShake {
+      0% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-16deg) scale(1.12); }
+      40% { transform: rotate(14deg) scale(1.08); }
+      60% { transform: rotate(-10deg) scale(1.12); }
+      80% { transform: rotate(8deg) scale(1.04); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .dice-rolling {
+      animation: diceShake 0.48s ease-in-out;
+    }
+
+    @keyframes floatEmoji {
+      0% { transform: translateY(0) scale(0.7); opacity: 0; }
+      15% { transform: translateY(-18px) scale(1.15); opacity: 1; }
+      85% { transform: translateY(-110px) scale(1); opacity: 0.95; }
+      100% { transform: translateY(-145px) scale(0.85); opacity: 0; }
+    }
+    .floating-reaction {
+      animation: floatEmoji 2.2s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .active-turn-glow {
+      box-shadow: 0 0 0 2px #fbbf24, 0 0 14px rgba(251, 191, 36, 0.75);
+    }
+
+    /* Scrollbar discreta apenas dentro de modais */
+    .modal-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-scroll::-webkit-scrollbar { width: 5px; }
+    .modal-scroll::-webkit-scrollbar-thumb { background: rgba(180, 83, 9, 0.5); border-radius: 4px; }
+
+    #board-svg {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CONTAINER RAIZ 100DVH -->
+  <div id="app" class="relative w-full h-[100dvh] flex flex-col overflow-hidden">
+
+    <!-- BADGE DE MODO DE REDE -->
+    <div id="network-badge" class="hidden fixed top-1.5 right-1.5 z-40 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase shadow bg-black/55 border border-amber-400/40 text-amber-200 pointer-events-none">
+      Conectando...
+    </div>
+
+    <!-- CAMADA DE REAÇÕES FLUTUANTES -->
+    <div id="reactions-layer" class="fixed inset-0 z-50 pointer-events-none overflow-hidden"></div>
+
+    <!-- TOAST DE NOTIFICAÇÕES -->
+    <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 w-[92%] max-w-sm pointer-events-none"></div>
+
+    <!-- =========================================================
+         TELA 1: TELA INICIAL (HOME)
+         ========================================================= -->
+    <section id="screen-home" class="w-full h-full flex flex-col items-center justify-center p-4 overflow-y-auto">
+      <div class="w-full max-w-md wood-panel rounded-2xl p-5 flex flex-col gap-4">
+        <!-- Logo -->
+        <div class="text-center">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-700 border-2 border-amber-200 shadow-lg mb-2 text-3xl">
+            🏝️
+          </div>
+          <h1 class="font-display text-3xl font-extrabold tracking-wider text-amber-200 drop-shadow">CATAN</h1>
+          <p class="text-xs text-amber-200/80 mt-0.5">Edição de Colecionador • Multiplayer Mobile</p>
+        </div>
+
+        <!-- Apelido -->
+        <div>
+          <label class="block text-xs font-semibold text-amber-200 mb-1">Seu Apelido</label>
+          <input id="input-nickname" type="text" maxlength="14" placeholder="Ex: Navegador"
+            class="w-full h-11 px-3 rounded-xl bg-amber-950/80 border border-amber-500/50 text-amber-50 placeholder-amber-300/40 font-semibold focus:outline-none focus:border-amber-300" />
+        </div>
+
+        <!-- Avatar -->
+        <div>
+          <label class="block text-xs font-semibold text-amber-200 mb-1">Escolha seu Avatar</label>
+          <div id="avatar-picker" class="grid grid-cols-6 gap-1.5"></div>
+        </div>
+
+        <!-- Criar Sala -->
+        <div class="flex flex-col gap-2 pt-1">
+          <button id="btn-create-room" class="btn-amber w-full rounded-xl font-bold text-base flex items-center justify-center gap-2">
+            <span>⛵</span> Criar Sala Online
+          </button>
+          <button id="btn-create-local" class="btn-wood w-full rounded-xl font-semibold text-sm flex items-center justify-center gap-2">
+            <span>🤖</span> Jogar Local (Bots / Abas)
+          </button>
+        </div>
+
+        <!-- Divisor -->
+        <div class="flex items-center gap-2 text-amber-300/50 text-xs">
+          <div class="flex-1 h-px bg-amber-500/30"></div>
+          <span>OU ENTRAR COM CÓDIGO</span>
+          <div class="flex-1 h-px bg-amber-500/30"></div>
+        </div>
+
+        <!-- Entrar na Sala -->
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="4" placeholder="ABCD"
+            class="w-28 h-11 px-3 rounded-xl bg-amber-950/80 border border-amber-500/50 text-center text-lg font-extrabold tracking-widest uppercase text-amber-100 placeholder-amber-300/30 focus:outline-none focus:border-amber-300" />
+          <button id="btn-join-room" class="btn-emerald flex-1 rounded-xl font-bold text-sm">
+            Entrar na Sala
+          </button>
+        </div>
+
+        <!-- Botão Regras -->
+        <button id="btn-home-rules" class="w-full py-2 text-xs font-semibold text-amber-200/90 hover:text-amber-100 underline underline-offset-4">
+          📖 Guia Rápido de Regras e Custos
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TELA 2: SALA DE ESPERA (LOBBY)
+         ========================================================= -->
+    <section id="screen-lobby" class="hidden w-full h-full flex flex-col items-center justify-center p-3 overflow-y-auto">
+      <div class="w-full max-w-md wood-panel rounded-2xl p-4 flex flex-col gap-3 max-h-[96dvh]">
+        <!-- Cabeçalho -->
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-amber-300/80 font-semibold">Código da Sala</p>
+            <div class="flex items-center gap-2">
+              <span id="lobby-room-code" class="font-display text-3xl font-extrabold tracking-widest text-amber-200">----</span>
+              <span id="lobby-mode-pill" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-400/40 text-amber-200 font-bold">P2P</span>
+            </div>
+          </div>
+          <button id="btn-leave-lobby" class="px-3 h-10 rounded-xl bg-red-900/70 border border-red-400/40 text-red-100 text-xs font-bold">
+            Sair
+          </button>
+        </div>
+
+        <!-- Copiar Link -->
+        <button id="btn-copy-invite" class="btn-wood w-full rounded-xl text-sm font-bold flex items-center justify-center gap-2">
+          <span>🔗</span> Copiar Link de Convite
+        </button>
+
+        <!-- Jogadores -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-200 uppercase tracking-wide">Jogadores (<span id="lobby-player-count">0</span>/4)</span>
+            <button id="btn-add-bot" class="hidden px-2.5 py-1 rounded-lg bg-emerald-700/90 border border-emerald-400/50 text-white text-xs font-bold">
+              + Adicionar Bot
+            </button>
+          </div>
+          <div id="lobby-players-list" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- Configurações (Host) -->
+        <div id="lobby-settings" class="bg-amber-950/60 border border-amber-600/35 rounded-xl p-3 flex flex-col gap-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Configurações da Partida</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-amber-200/80 mb-1">Mapa</label>
+              <select id="setting-map" class="w-full h-9 px-2 rounded-lg bg-amber-950 border border-amber-500/40 text-xs font-semibold text-amber-100">
+                <option value="balanced">Equilibrado (sem 6/8 juntos)</option>
+                <option value="classic">Clássico Aleatório</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-amber-200/80 mb-1">Pontos p/ Vitória</label>
+              <select id="setting-vp" class="w-full h-9 px-2 rounded-lg bg-amber-950 border border-amber-500/40 text-xs font-semibold text-amber-100">
+                <option value="8">8 Pontos (Rápido)</option>
+                <option value="10" selected>10 Pontos (Oficial)</option>
+                <option value="12">12 Pontos (Épico)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão Iniciar (Host) / Aguardando (Cliente) -->
+        <button id="btn-start-game" class="hidden btn-emerald w-full rounded-xl font-extrabold text-base">
+          ⚔️ Iniciar Partida
+        </button>
+        <div id="lobby-wait-msg" class="hidden text-center text-xs text-amber-200/80 py-2 font-medium">
+          Aguardando o Host iniciar a partida...
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TELA 3: PARTIDA (GAME)
+         ========================================================= -->
+    <section id="screen-game" class="hidden w-full h-full flex flex-col overflow-hidden">
+
+      <!-- BARRA SUPERIOR: JOGADORES + UTILITÁRIOS -->
+      <header class="shrink-0 wood-panel border-x-0 border-t-0 px-2 py-1.5 flex flex-col gap-1.5 z-20">
+        <div class="flex items-center justify-between gap-1.5">
+          <!-- Cards de Jogadores -->
+          <div id="hud-players" class="flex-1 grid grid-cols-4 gap-1"></div>
+
+          <!-- Botões Utilitários -->
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-toggle-sound" title="Som" class="w-9 h-9 rounded-lg bg-amber-950/80 border border-amber-500/40 flex items-center justify-center text-sm">🔊</button>
+            <button id="btn-open-reactions" title="Reações" class="w-9 h-9 rounded-lg bg-amber-950/80 border border-amber-500/40 flex items-center justify-center text-sm">😄</button>
+            <button id="btn-game-rules" title="Regras e Custos" class="w-9 h-9 rounded-lg bg-amber-950/80 border border-amber-500/40 flex items-center justify-center text-sm">📖</button>
+          </div>
+        </div>
+
+        <!-- Faixa de Status / Ticker + Dados -->
+        <div class="flex items-center justify-between gap-2 bg-black/35 rounded-lg px-2.5 py-1 border border-amber-500/30 shadow-inner">
+          <div id="turn-banner" class="text-xs font-bold text-amber-100 truncate flex-1">
+            Preparando ilha...
+          </div>
+          <div id="dice-display" class="flex items-center gap-1.5 shrink-0">
+            <div id="die-1" class="w-7 h-7 flex items-center justify-center"></div>
+            <div id="die-2" class="w-7 h-7 flex items-center justify-center"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- CENTRO: TABULEIRO SVG INTERATIVO -->
+      <main class="relative flex-1 w-full overflow-hidden">
+        <!-- Cantoneiras decorativas de latão da mesa -->
+        <div class="pointer-events-none absolute top-1.5 left-1.5 w-4 h-4 border-t-2 border-l-2 border-amber-400/55 rounded-tl z-10"></div>
+        <div class="pointer-events-none absolute top-1.5 right-1.5 w-4 h-4 border-t-2 border-r-2 border-amber-400/55 rounded-tr z-10"></div>
+        <div class="pointer-events-none absolute bottom-1.5 left-1.5 w-4 h-4 border-b-2 border-l-2 border-amber-400/55 rounded-bl z-10"></div>
+        <div class="pointer-events-none absolute bottom-1.5 right-1.5 w-4 h-4 border-b-2 border-r-2 border-amber-400/55 rounded-br z-10"></div>
+
+        <!-- SVG do Tabuleiro -->
+        <svg id="board-svg" viewBox="-315 -295 630 590" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <!-- Textura sutil de madeira da mesa ao redor da moldura -->
+            <pattern id="table-woodgrain" width="120" height="40" patternUnits="userSpaceOnUse">
+              <rect width="120" height="40" fill="#2c1308"/>
+              <path d="M0 8 Q 30 4, 60 9 T 120 7" fill="none" stroke="rgba(255,195,120,0.05)" stroke-width="2"/>
+              <path d="M0 22 Q 40 27, 80 20 T 120 24" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="2.5"/>
+              <path d="M0 34 Q 35 31, 70 36 T 120 33" fill="none" stroke="rgba(255,210,145,0.04)" stroke-width="1.4"/>
+            </pattern>
+
+            <!-- Padrão náutico de ondas mediterrâneas -->
+            <pattern id="ocean-waves" width="54" height="28" patternUnits="userSpaceOnUse">
+              <path d="M0 14 Q 13.5 8, 27 14 T 54 14" fill="none" stroke="rgba(224,242,254,0.09)" stroke-width="1.3"/>
+              <path d="M0 26 Q 13.5 21, 27 26 T 54 26" fill="none" stroke="rgba(224,242,254,0.05)" stroke-width="1"/>
+            </pattern>
+
+            <!-- Gradiente batimétrico do mar -->
+            <radialGradient id="sea-depth" cx="50%" cy="50%" r="52%">
+              <stop offset="0%" stop-color="#1e88a8"/>
+              <stop offset="52%" stop-color="#0f6482"/>
+              <stop offset="82%" stop-color="#0a445e"/>
+              <stop offset="100%" stop-color="#062c3f"/>
+            </radialGradient>
+
+            <!-- Moldura de madeira esculpida do arquipélago -->
+            <linearGradient id="frame-wood" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#7c3815"/>
+              <stop offset="45%" stop-color="#4e200a"/>
+              <stop offset="100%" stop-color="#2c1004"/>
+            </linearGradient>
+
+            <!-- Latão envelhecido -->
+            <linearGradient id="brass-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="45%" stop-color="#d49b27"/>
+              <stop offset="100%" stop-color="#7c5207"/>
+            </linearGradient>
+
+            <!-- Marfim antigo para fichas numéricas -->
+            <radialGradient id="ivory-chit" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fffef8"/>
+              <stop offset="65%" stop-color="#f5e6c4"/>
+              <stop offset="100%" stop-color="#d9be8b"/>
+            </radialGradient>
+
+            <!-- Gradientes ricos dos 6 terrenos -->
+            <radialGradient id="grad-wood" cx="40%" cy="35%" r="75%">
+              <stop offset="0%" stop-color="#2f855a"/>
+              <stop offset="60%" stop-color="#1b5e36"/>
+              <stop offset="100%" stop-color="#0f3a20"/>
+            </radialGradient>
+            <radialGradient id="grad-brick" cx="40%" cy="32%" r="75%">
+              <stop offset="0%" stop-color="#dd6b20"/>
+              <stop offset="60%" stop-color="#b54415"/>
+              <stop offset="100%" stop-color="#7b290b"/>
+            </radialGradient>
+            <radialGradient id="grad-sheep" cx="42%" cy="32%" r="75%">
+              <stop offset="0%" stop-color="#9ae63d"/>
+              <stop offset="58%" stop-color="#65a30d"/>
+              <stop offset="100%" stop-color="#3f6a08"/>
+            </radialGradient>
+            <radialGradient id="grad-wheat" cx="40%" cy="30%" r="75%">
+              <stop offset="0%" stop-color="#fde047"/>
+              <stop offset="58%" stop-color="#eab308"/>
+              <stop offset="100%" stop-color="#a16207"/>
+            </radialGradient>
+            <radialGradient id="grad-ore" cx="40%" cy="30%" r="75%">
+              <stop offset="0%" stop-color="#94a3b8"/>
+              <stop offset="58%" stop-color="#5a687a"/>
+              <stop offset="100%" stop-color="#334155"/>
+            </radialGradient>
+            <radialGradient id="grad-desert" cx="38%" cy="30%" r="75%">
+              <stop offset="0%" stop-color="#f6dfb0"/>
+              <stop offset="58%" stop-color="#ddb36d"/>
+              <stop offset="100%" stop-color="#b07f3a"/>
+            </radialGradient>
+
+            <!-- Sombras realistas -->
+            <filter id="piece-shadow" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#000" flood-opacity="0.62"/>
+            </filter>
+            <filter id="chit-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#1c0d04" flood-opacity="0.55"/>
+            </filter>
+            <filter id="board-drop" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.65"/>
+            </filter>
+          </defs>
+
+          <!-- Tampo de madeira da mesa -->
+          <rect x="-1200" y="-1200" width="2400" height="2400" fill="url(#table-woodgrain)"/>
+          <g id="board-viewport">
+            <g id="layer-coast"></g>
+            <g id="layer-hexes"></g>
+            <g id="layer-ports"></g>
+            <g id="layer-edges"></g>
+            <g id="layer-vertices"></g>
+            <g id="layer-robber"></g>
+            <g id="layer-targets"></g>
+          </g>
+        </svg>
+
+        <!-- Controles de Zoom -->
+        <div class="absolute right-2 bottom-2 flex flex-col gap-1.5 z-10">
+          <button id="btn-zoom-in" class="w-10 h-10 rounded-xl bg-amber-950/85 border border-amber-400/50 text-amber-100 font-bold text-lg shadow">+</button>
+          <button id="btn-zoom-reset" class="w-10 h-10 rounded-xl bg-amber-950/85 border border-amber-400/50 text-amber-100 text-xs font-bold shadow">◎</button>
+          <button id="btn-zoom-out" class="w-10 h-10 rounded-xl bg-amber-950/85 border border-amber-400/50 text-amber-100 font-bold text-lg shadow">−</button>
+        </div>
+
+        <!-- Banner de Ação Guiada (ex: "Toque em um vértice para sua Vila") -->
+        <div id="action-hint-bar" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-amber-400 text-amber-950 font-extrabold text-xs shadow-lg border-2 border-amber-100 flex items-center gap-2 whitespace-nowrap">
+          <span id="action-hint-text">Selecione no mapa</span>
+          <button id="btn-cancel-mode" class="hidden px-2 py-0.5 rounded-full bg-amber-950 text-amber-100 text-[10px]">Cancelar</button>
+        </div>
+
+        <!-- Barra Flutuante de Reações Rápidas -->
+        <div id="reactions-popover" class="hidden absolute top-2 right-2 z-20 wood-panel rounded-xl p-1.5 flex gap-1">
+          <button data-emoji="👏" class="reaction-btn w-10 h-10 rounded-lg bg-amber-950/70 hover:bg-amber-800 text-xl">👏</button>
+          <button data-emoji="🔥" class="reaction-btn w-10 h-10 rounded-lg bg-amber-950/70 hover:bg-amber-800 text-xl">🔥</button>
+          <button data-emoji="😱" class="reaction-btn w-10 h-10 rounded-lg bg-amber-950/70 hover:bg-amber-800 text-xl">😱</button>
+          <button data-emoji="🤝" class="reaction-btn w-10 h-10 rounded-lg bg-amber-950/70 hover:bg-amber-800 text-xl">🤝</button>
+          <button data-emoji="😈" class="reaction-btn w-10 h-10 rounded-lg bg-amber-950/70 hover:bg-amber-800 text-xl">😈</button>
+        </div>
+
+        <!-- Banner de Oferta de Troca Recebida -->
+        <div id="trade-banner" class="hidden absolute bottom-2 left-2 right-14 z-20 parchment-card rounded-xl p-2.5 flex flex-col gap-1.5 shadow-xl">
+          <div id="trade-banner-text" class="text-xs font-bold text-amber-950 leading-snug"></div>
+          <div class="flex gap-1.5">
+            <button id="btn-trade-accept" class="flex-1 h-9 rounded-lg bg-emerald-600 text-white font-bold text-xs shadow">✓ Aceitar</button>
+            <button id="btn-trade-decline" class="flex-1 h-9 rounded-lg bg-red-700 text-white font-bold text-xs shadow">✕ Recusar</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- HUD INFERIOR: RECURSOS + AÇÕES -->
+      <footer class="shrink-0 wood-panel border-x-0 border-b-0 px-2 pt-1.5 pb-2 flex flex-col gap-1.5 z-20">
+        <!-- Recursos do Jogador -->
+        <div id="hud-resources" class="grid grid-cols-6 gap-1"></div>
+
+        <!-- Barra de Ações -->
+        <div class="grid grid-cols-5 gap-1.5">
+          <button id="act-roll" class="btn-amber rounded-xl text-[11px] font-extrabold flex flex-col items-center justify-center leading-tight py-1">
+            <span class="text-base">🎲</span><span>Dados</span>
+          </button>
+          <button id="act-build" class="btn-wood rounded-xl text-[11px] font-bold flex flex-col items-center justify-center leading-tight py-1">
+            <span class="text-base">🔨</span><span>Construir</span>
+          </button>
+          <button id="act-trade" class="btn-wood rounded-xl text-[11px] font-bold flex flex-col items-center justify-center leading-tight py-1">
+            <span class="text-base">⚖️</span><span>Trocar</span>
+          </button>
+          <button id="act-dev" class="btn-wood rounded-xl text-[11px] font-bold flex flex-col items-center justify-center leading-tight py-1">
+            <span class="text-base">📜</span><span>Desenv.</span>
+          </button>
+          <button id="act-end" class="btn-emerald rounded-xl text-[11px] font-extrabold flex flex-col items-center justify-center leading-tight py-1">
+            <span class="text-base">⏭️</span><span>Passar</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- =========================================================
+         TELA 4: FIM DE JOGO (GAMEOVER)
+         ========================================================= -->
+    <section id="screen-gameover" class="hidden w-full h-full flex flex-col items-center justify-center p-4 overflow-y-auto">
+      <div class="w-full max-w-md wood-panel rounded-2xl p-5 flex flex-col gap-4">
+        <div class="text-center">
+          <div class="text-5xl mb-1">🏆</div>
+          <h2 class="font-display text-2xl font-extrabold text-amber-200">FIM DE PARTIDA</h2>
+          <p id="winner-subtitle" class="text-sm font-bold text-amber-100 mt-1"></p>
+        </div>
+
+        <div id="gameover-standings" class="flex flex-col gap-2"></div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="btn-play-again" class="hidden btn-emerald flex-1 rounded-xl font-extrabold text-sm">
+            🔄 Jogar Novamente
+          </button>
+          <button id="btn-gameover-home" class="btn-wood flex-1 rounded-xl font-bold text-sm">
+            Voltar ao Início
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MODAL GENÉRICO (CONSTRUIR / TROCAR / DESENV / DESCARTE / ROUBAR / REGRAS)
+         ========================================================= -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4">
+      <div id="modal-box" class="w-full max-w-md parchment-card rounded-2xl p-4 max-h-[84dvh] flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-amber-800/25 pb-2">
+          <h3 id="modal-title" class="font-display text-lg font-extrabold text-amber-950">Título</h3>
+          <button id="modal-close" class="w-9 h-9 rounded-lg bg-amber-900/15 text-amber-950 font-extrabold text-lg flex items-center justify-center">✕</button>
+        </div>
+        <div id="modal-body" class="modal-scroll flex-1 flex flex-col gap-3 text-sm"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTES, DADOS OFICIAIS DE CATAN E UTILITÁRIOS
+       ========================================================================= */
+    const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+    const RES_META = {
+      wood:  { name: 'Madeira', icon: '🌲', color: '#166534', bg: '#dcfce7', border: '#15803d' },
+      brick: { name: 'Tijolo',  icon: '🧱', color: '#c2410c', bg: '#ffedd5', border: '#ea580c' },
+      sheep: { name: 'Ovelha',  icon: '🐑', color: '#4d7c0f', bg: '#ecfccb', border: '#65a30d' },
+      wheat: { name: 'Trigo',   icon: '🌾', color: '#a16207', bg: '#fef9c3', border: '#ca8a04' },
+      ore:   { name: 'Minério', icon: '⛰️', color: '#475569', bg: '#e2e8f0', border: '#64748b' },
+      desert:{ name: 'Deserto', icon: '🏜️', color: '#b45309', bg: '#fef3c7', border: '#d97706' }
+    };
+
+    const PLAYER_COLORS = [
+      { id: 'red',    name: 'Vermelho', hex: '#e11d48', stroke: '#881337', text: '#ffffff' },
+      { id: 'blue',   name: 'Azul',     hex: '#2563eb', stroke: '#1e3a8a', text: '#ffffff' },
+      { id: 'orange', name: 'Laranja',  hex: '#ea580c', stroke: '#7c2d12', text: '#ffffff' },
+      { id: 'white',  name: 'Marfim',   hex: '#f8fafc', stroke: '#334155', text: '#0f172a' }
+    ];
+
+    const AVATARS = ['🧙‍♂️', '🧭', '👑', '🦊', '🦉', '🦁', '⚓', '🛡️', '🐉', '⛵', '🏰', '🐺'];
+
+    const COSTS = {
+      road:       { wood: 1, brick: 1 },
+      settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
+      city:       { wheat: 2, ore: 3 },
+      dev:        { sheep: 1, wheat: 1, ore: 1 }
+    };
+
+    const DEV_META = {
+      knight:       { name: 'Cavaleiro',           icon: '⚔️', desc: 'Mova o Ladrão e roube 1 carta de um adversário adjacente. Conta para Maior Exército.' },
+      vp:           { name: 'Ponto de Vitória',    icon: '🏛️', desc: '+1 Ponto de Vitória secreto! Contabilizado automaticamente na sua vitória.' },
+      roadBuilding: { name: 'Estradas Grátis',     icon: '🛣️', desc: 'Construa imediatamente até 2 estradas sem gastar recursos.' },
+      yearOfPlenty: { name: 'Ano da Fartura',      icon: '🌽', desc: 'Escolha imediatamente 2 recursos quaisquer do Banco.' },
+      monopoly:     { name: 'Monopólio',           icon: '💰', desc: 'Escolha 1 tipo de recurso e pegue todas as cartas desse tipo dos adversários.' }
+    };
+
+    const PIPS = { 2:1, 3:2, 4:3, 5:4, 6:5, 8:5, 9:4, 10:3, 11:2, 12:1 };
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function sumResources(resObj) {
+      if (!resObj) return 0;
+      return RESOURCES.reduce((acc, r) => acc + (resObj[r] || 0), 0);
+    }
+
+    function canAfford(resObj, cost) {
+      if (!resObj) return false;
+      return Object.entries(cost).every(([r, amt]) => (resObj[r] || 0) >= amt);
+    }
+
+    function uid(len = 6) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < len; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function emptyResources() {
+      return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    /* =========================================================================
+       1B. ILUSTRAÇÕES SVG EDIÇÃO DE COLECIONADOR (DADOS, CARTAS, TERRENOS, MEDALHÕES)
+       ========================================================================= */
+    function renderDieSVG(val) {
+      const pipCoords = {
+        1: [[16,16]],
+        2: [[9,9],[23,23]],
+        3: [[9,9],[16,16],[23,23]],
+        4: [[9,9],[23,9],[9,23],[23,23]],
+        5: [[9,9],[23,9],[16,16],[9,23],[23,23]],
+        6: [[9,8],[23,8],[9,16],[23,16],[9,24],[23,24]]
+      };
+      const pts = pipCoords[val] || [];
+      return `
+        <svg viewBox="0 0 32 32" class="w-7 h-7 drop-shadow">
+          <defs>
+            <linearGradient id="dieIvory" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fffef9"/>
+              <stop offset="65%" stop-color="#f2e1bc"/>
+              <stop offset="100%" stop-color="#cfa96e"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="29" height="29" rx="6.5" fill="url(#dieIvory)" stroke="#784212" stroke-width="1.6"/>
+          <rect x="3.5" y="3.5" width="25" height="25" rx="4.5" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1"/>
+          ${pts.length ? pts.map(([x,y]) => `
+            <circle cx="${x}" cy="${y+0.6}" r="2.7" fill="rgba(255,255,255,0.65)"/>
+            <circle cx="${x}" cy="${y}" r="2.6" fill="${val === 6 ? '#991b1b' : '#2c1205'}"/>
+          `).join('') : `<text x="16" y="21" text-anchor="middle" font-size="14" font-weight="800" fill="#78350f">?</text>`}
+        </svg>`;
+    }
+
+    function getResourceCardSVG(res) {
+      const art = {
+        wood: `
+          <rect width="48" height="34" fill="#d9f2e1"/>
+          <circle cx="24" cy="36" r="24" fill="#1b5e36" opacity="0.22"/>
+          <polygon points="14,29 20,10 26,29" fill="#14532d"/>
+          <polygon points="15,24 20,11 25,24" fill="#166534"/>
+          <polygon points="24,29 31,7 38,29" fill="#0f3a20"/>
+          <polygon points="26,23 31,9 36,23" fill="#22804a"/>
+          <rect x="18.8" y="27" width="2.5" height="5" fill="#5c2d12"/>
+          <rect x="29.8" y="27" width="2.6" height="5" fill="#4a220d"/>
+          <ellipse cx="11" cy="29" rx="5.5" ry="2.2" fill="#8b4513" stroke="#3b1908" stroke-width="0.8"/>
+          <ellipse cx="14" cy="27" rx="5" ry="2" fill="#a0522d" stroke="#3b1908" stroke-width="0.8"/>
+        `,
+        brick: `
+          <rect width="48" height="34" fill="#fde8d7"/>
+          <path d="M0 24 Q 14 14, 28 20 T 48 18 L 48 34 L 0 34 Z" fill="#c2410c"/>
+          <path d="M0 28 Q 18 22, 34 26 T 48 25 L 48 34 L 0 34 Z" fill="#9a3412"/>
+          <rect x="8" y="21" width="10" height="4.5" rx="0.8" fill="#ea580c" stroke="#5c1d07" stroke-width="0.8"/>
+          <rect x="19" y="21" width="10" height="4.5" rx="0.8" fill="#d94e14" stroke="#5c1d07" stroke-width="0.8"/>
+          <rect x="13" y="16" width="10" height="4.5" rx="0.8" fill="#f97316" stroke="#5c1d07" stroke-width="0.8"/>
+          <rect x="24" y="16" width="10" height="4.5" rx="0.8" fill="#ea580c" stroke="#5c1d07" stroke-width="0.8"/>
+          <rect x="18" y="11" width="10" height="4.5" rx="0.8" fill="#fb923c" stroke="#5c1d07" stroke-width="0.8"/>
+        `,
+        sheep: `
+          <rect width="48" height="34" fill="#eef9d5"/>
+          <path d="M0 23 Q 16 16, 32 21 T 48 19 L 48 34 L 0 34 Z" fill="#65a30d"/>
+          <ellipse cx="25" cy="24" rx="10" ry="3" fill="#3f6a08" opacity="0.45"/>
+          <circle cx="20" cy="18" r="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.6"/>
+          <circle cx="25" cy="16" r="5.5" fill="#ffffff"/>
+          <circle cx="30" cy="18" r="4.8" fill="#f8fafc"/>
+          <circle cx="25" cy="20" r="5" fill="#ffffff"/>
+          <ellipse cx="14.5" cy="18.5" rx="3.4" ry="2.6" fill="#27272a"/>
+          <circle cx="13.5" cy="18" r="0.6" fill="#fff"/>
+          <line x1="20" y1="22" x2="20" y2="27" stroke="#27272a" stroke-width="1.6"/>
+          <line x1="29" y1="22" x2="29" y2="27" stroke="#27272a" stroke-width="1.6"/>
+        `,
+        wheat: `
+          <rect width="48" height="34" fill="#fef9d7"/>
+          <path d="M0 24 Q 24 17, 48 24 L 48 34 L 0 34 Z" fill="#ca8a04"/>
+          <g stroke="#854d0e" stroke-width="1.1" fill="#facc15">
+            <path d="M24 30 Q 22 18, 17 8" fill="none" stroke-width="1.4"/>
+            <path d="M24 30 Q 24 18, 24 6" fill="none" stroke-width="1.5"/>
+            <path d="M24 30 Q 26 18, 31 8" fill="none" stroke-width="1.4"/>
+            <ellipse cx="17" cy="10" rx="2.2" ry="4" transform="rotate(-22 17 10)"/>
+            <ellipse cx="24" cy="8" rx="2.3" ry="4.4"/>
+            <ellipse cx="31" cy="10" rx="2.2" ry="4" transform="rotate(22 31 10)"/>
+            <ellipse cx="20" cy="16" rx="2" ry="3.5" transform="rotate(-18 20 16)"/>
+            <ellipse cx="28" cy="16" rx="2" ry="3.5" transform="rotate(18 28 16)"/>
+          </g>
+          <rect x="20" y="22" width="8" height="2.4" rx="1" fill="#92400e"/>
+        `,
+        ore: `
+          <rect width="48" height="34" fill="#e2e8f0"/>
+          <polygon points="3,32 18,8 33,32" fill="#475569" stroke="#1e293b" stroke-width="0.9"/>
+          <polygon points="18,8 25,32 33,32" fill="#334155"/>
+          <polygon points="14,15 18,8 22,15 19,13 18,16 16,13" fill="#f8fafc"/>
+          <polygon points="19,32 32,12 45,32" fill="#64748b" stroke="#1e293b" stroke-width="0.9"/>
+          <polygon points="32,12 38,32 45,32" fill="#334155"/>
+          <polygon points="29,17 32,12 35,17 33,15.5 32,18 30.5,15.5" fill="#f1f5f9"/>
+          <polygon points="13,29 17,24 21,29" fill="#0f172a"/>
+        `
+      };
+      return `<svg viewBox="0 0 48 34" class="w-full h-7 rounded-t-[7px] block">${art[res] || ''}</svg>`;
+    }
+
+    function getDevEmblemSVG(type) {
+      const emblems = {
+        knight: `<circle cx="16" cy="16" r="14" fill="#7f1d1d" stroke="#f59e0b" stroke-width="1.8"/><path d="M16 6 L23 10 V17 C23 22 19 25 16 27 C13 25 9 22 9 17 V10 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.2"/><path d="M16 9 V23 M11.5 15 H20.5" stroke="#b91c1c" stroke-width="2.2"/>`,
+        vp: `<circle cx="16" cy="16" r="14" fill="#1e3a8a" stroke="#fbbf24" stroke-width="1.8"/><polygon points="16,5 19,12 26,12.5 20.5,17 22.3,24 16,20.2 9.7,24 11.5,17 6,12.5 13,12" fill="#fde047" stroke="#92400e" stroke-width="1"/>`,
+        roadBuilding: `<circle cx="16" cy="16" r="14" fill="#14532d" stroke="#fbbf24" stroke-width="1.8"/><path d="M7 23 L14 9 L18 9 L25 23 Z" fill="#d97706" stroke="#451a03" stroke-width="1.2"/><line x1="16" y1="10" x2="16" y2="22" stroke="#fef3c7" stroke-width="1.5" stroke-dasharray="2.5 2"/>`,
+        yearOfPlenty: `<circle cx="16" cy="16" r="14" fill="#713f12" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="18" r="4.5" fill="#facc15" stroke="#854d0e" stroke-width="1"/><circle cx="20" cy="18" r="4.5" fill="#84cc16" stroke="#365314" stroke-width="1"/><circle cx="16" cy="12" r="4.5" fill="#fb923c" stroke="#7c2d12" stroke-width="1"/>`,
+        monopoly: `<circle cx="16" cy="16" r="14" fill="#4c1d95" stroke="#fbbf24" stroke-width="1.8"/><circle cx="16" cy="16" r="8.5" fill="#f59e0b" stroke="#78350f" stroke-width="1.2"/><text x="16" y="20" text-anchor="middle" font-size="12" font-weight="900" fill="#451a03">$</text>`
+      };
+      return `<svg viewBox="0 0 32 32" class="w-8 h-8 shrink-0 drop-shadow">${emblems[type] || ''}</svg>`;
+    }
+
+    function getBrassMedallionSVG(kind) {
+      const icon = kind === 'road'
+        ? `<path d="M5 13 L8.5 5 H11.5 L15 13 Z" fill="#451a03"/><line x1="10" y1="6" x2="10" y2="12" stroke="#fef08a" stroke-width="1" stroke-dasharray="1.8 1.4"/>`
+        : `<path d="M10 4 L14.5 6.5 V10.5 C14.5 13.5 12 15 10 16 C8 15 5.5 13.5 5.5 10.5 V6.5 Z" fill="#451a03"/><path d="M10 6.5 V13.5 M7.5 10 H12.5" stroke="#fef08a" stroke-width="1.2"/>`;
+      return `<svg viewBox="0 0 20 20" class="w-3.5 h-3.5 inline-block"><circle cx="10" cy="10" r="9" fill="#f59e0b" stroke="#78350f" stroke-width="1.4"/>${icon}</svg>`;
+    }
+
+    function getHexArtworkSVG(terrain, cx, cy) {
+      if (terrain === 'wood') {
+        return `
+          <g transform="translate(${cx},${cy})" opacity="0.95">
+            <ellipse cx="-14" cy="-6" rx="9" ry="3.5" fill="#092413" opacity="0.45"/>
+            <ellipse cx="13" cy="-4" rx="9" ry="3.5" fill="#092413" opacity="0.45"/>
+            <polygon points="-22,-6 -14,-24 -6,-6" fill="#0f3d21" stroke="#082412" stroke-width="0.7"/>
+            <polygon points="-19,-11 -14,-23 -9,-11" fill="#1e6b3b"/>
+            <polygon points="5,-4 13,-23 21,-4" fill="#14532d" stroke="#082412" stroke-width="0.7"/>
+            <polygon points="8,-10 13,-22 18,-10" fill="#27874b"/>
+            <polygon points="-8,-10 0,-29 8,-10" fill="#166534" stroke="#082412" stroke-width="0.8"/>
+            <polygon points="-5,-16 0,-28 5,-16" fill="#34a85f"/>
+            <rect x="-1.5" y="-11" width="3" height="5" fill="#4a220d"/>
+            <ellipse cx="-16" cy="4" rx="5.5" ry="2.2" fill="#8b4513" stroke="#3b1908" stroke-width="0.7"/>
+            <ellipse cx="-13" cy="2" rx="5" ry="2" fill="#a85928" stroke="#3b1908" stroke-width="0.7"/>
+          </g>`;
+      }
+      if (terrain === 'brick') {
+        return `
+          <g transform="translate(${cx},${cy})" opacity="0.95">
+            <path d="M-24,-4 Q-12,-22 0,-12 Q12,-24 24,-6 L22,2 L-22,2 Z" fill="#9a3412" stroke="#5c1d07" stroke-width="0.8"/>
+            <path d="M-19,-9 Q-11,-19 -2,-11" fill="none" stroke="#fdba74" stroke-width="1.2" opacity="0.65"/>
+            <path d="M4,-12 Q13,-21 20,-9" fill="none" stroke="#fdba74" stroke-width="1.2" opacity="0.65"/>
+            <rect x="-12" y="-8" width="9" height="4" rx="0.7" fill="#ea580c" stroke="#451204" stroke-width="0.7"/>
+            <rect x="-2" y="-8" width="9" height="4" rx="0.7" fill="#d94e14" stroke="#451204" stroke-width="0.7"/>
+            <rect x="-7" y="-13" width="9" height="4" rx="0.7" fill="#fb923c" stroke="#451204" stroke-width="0.7"/>
+            <path d="M12,-4 A5,5 0 0 1 20,-4 Z" fill="#2b0c03"/>
+          </g>`;
+      }
+      if (terrain === 'sheep') {
+        return `
+          <g transform="translate(${cx},${cy})" opacity="0.96">
+            <path d="M-24,-6 Q-8,-18 8,-10 Q18,-16 25,-6" fill="none" stroke="#bef264" stroke-width="1.8" opacity="0.5"/>
+            <line x1="-20" y1="-15" x2="-4" y2="-15" stroke="#78350f" stroke-width="1.4"/>
+            <line x1="-20" y1="-12" x2="-4" y2="-12" stroke="#78350f" stroke-width="1.2"/>
+            <line x1="-18" y1="-17" x2="-18" y2="-10" stroke="#5c280b" stroke-width="1.5"/>
+            <line x1="-8" y1="-17" x2="-8" y2="-10" stroke="#5c280b" stroke-width="1.5"/>
+            <ellipse cx="10" cy="-9" rx="7" ry="2.2" fill="#2e4d06" opacity="0.45"/>
+            <circle cx="7" cy="-14" r="3.4" fill="#ffffff"/>
+            <circle cx="11" cy="-15.5" r="3.8" fill="#ffffff"/>
+            <circle cx="14.5" cy="-13.8" r="3.2" fill="#f1f5f9"/>
+            <ellipse cx="3.2" cy="-13.6" rx="2.3" ry="1.8" fill="#1f2937"/>
+            <circle cx="-11" cy="-5" r="2.6" fill="#ffffff"/>
+            <circle cx="-8" cy="-6" r="2.8" fill="#ffffff"/>
+            <ellipse cx="-13.8" cy="-5" rx="1.8" ry="1.4" fill="#1f2937"/>
+          </g>`;
+      }
+      if (terrain === 'wheat') {
+        return `
+          <g transform="translate(${cx},${cy})" opacity="0.96">
+            <path d="M-24,-5 Q0,-14 24,-5" fill="none" stroke="#fef08a" stroke-width="1.4" opacity="0.7"/>
+            <path d="M-22,-11 Q0,-20 22,-11" fill="none" stroke="#ca8a04" stroke-width="1.2" opacity="0.65"/>
+            <g stroke="#854d0e" stroke-width="0.9" fill="#fef08a">
+              <path d="M-9,-3 Q-11,-14 -15,-22" fill="none" stroke-width="1.2"/>
+              <path d="M-9,-3 Q-9,-15 -9,-24" fill="none" stroke-width="1.3"/>
+              <path d="M-9,-3 Q-7,-14 -3,-22" fill="none" stroke-width="1.2"/>
+              <ellipse cx="-14" cy="-20" rx="1.7" ry="3.2" transform="rotate(-20 -14 -20)"/>
+              <ellipse cx="-9" cy="-22" rx="1.8" ry="3.4"/>
+              <ellipse cx="-4" cy="-20" rx="1.7" ry="3.2" transform="rotate(20 -4 -20)"/>
+            </g>
+            <polygon points="10,-5 13,-19 17,-19 20,-5" fill="#78350f" stroke="#451a03" stroke-width="0.7"/>
+            <line x1="8" y1="-23" x2="22" y2="-13" stroke="#fef3c7" stroke-width="1.5"/>
+            <line x1="22" y1="-23" x2="8" y2="-13" stroke="#fef3c7" stroke-width="1.5"/>
+          </g>`;
+      }
+      if (terrain === 'ore') {
+        return `
+          <g transform="translate(${cx},${cy})" opacity="0.96">
+            <polygon points="-24,-4 -10,-26 4,-4" fill="#475569" stroke="#1e293b" stroke-width="0.9"/>
+            <polygon points="-10,-26 -3,-4 4,-4" fill="#334155"/>
+            <polygon points="-14,-19 -10,-26 -6,-19 -8.5,-20.5 -10,-18 -11.5,-20.5" fill="#f8fafc"/>
+            <polygon points="-4,-3 10,-24 24,-3" fill="#64748b" stroke="#1e293b" stroke-width="0.9"/>
+            <polygon points="10,-24 16,-3 24,-3" fill="#334155"/>
+            <polygon points="6.5,-18 10,-24 13.5,-18 11.5,-19.5 10,-17 8.5,-19.5" fill="#f1f5f9"/>
+            <path d="M-12,-4 A4.5,4.5 0 0 1 -3,-4 Z" fill="#0f172a" stroke="#78350f" stroke-width="1.2"/>
+          </g>`;
+      }
+      return `
+        <g transform="translate(${cx},${cy})" opacity="0.95">
+          <path d="M-28,8 Q-12,-8 4,4 Q16,-4 28,8" fill="none" stroke="#fef3c7" stroke-width="1.6" opacity="0.65"/>
+          <path d="M-24,18 Q-4,4 16,14 Q22,17 26,14" fill="none" stroke="#92400e" stroke-width="1.2" opacity="0.45"/>
+          <ellipse cx="14" cy="12" rx="7" ry="3" fill="#0ea5e9" opacity="0.55"/>
+          <path d="M12,12 Q10,2 14,-6" fill="none" stroke="#78350f" stroke-width="2"/>
+          <path d="M14,-6 Q8,-10 5,-5 M14,-6 Q16,-12 21,-8 M14,-6 Q20,-5 22,0" fill="none" stroke="#15803d" stroke-width="1.8" stroke-linecap="round"/>
+          <ellipse cx="-14" cy="-6" rx="5" ry="2.5" fill="#a16207" opacity="0.6"/>
+        </g>`;
+    }
+
+    /* =========================================================================
+       2. FEEDBACK SENSORIAL: WEB AUDIO API + VIBRAÇÃO
+       ========================================================================= */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      tone(freq, type = 'sine', duration = 0.14, volume = 0.12, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(volume, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + duration + 0.02);
+        } catch (_) {}
+      },
+
+      click()   { this.tone(520, 'triangle', 0.06, 0.08); },
+      build()   { this.tone(180, 'square', 0.07, 0.1); this.tone(290, 'triangle', 0.11, 0.12, 0.06); },
+      dice()    { [320, 440, 290, 510].forEach((f, i) => this.tone(f, 'triangle', 0.06, 0.09, i * 0.065)); },
+      trade()   { this.tone(523.25, 'sine', 0.12, 0.1); this.tone(659.25, 'sine', 0.18, 0.11, 0.09); },
+      turn()    { this.tone(440, 'sine', 0.12, 0.11); this.tone(587.33, 'sine', 0.2, 0.12, 0.11); },
+      robber()  { this.tone(196, 'sawtooth', 0.22, 0.09); this.tone(146.8, 'sawtooth', 0.3, 0.1, 0.14); },
+      win()     { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 'triangle', 0.28, 0.14, i * 0.12)); }
+    };
+
+    function haptic(pattern = 20) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       3. GEOMETRIA OFICIAL DO TABULEIRO DE CATAN (19 HEXES, 54 VÉRTICES, 72 ARESTAS, 9 PORTOS)
+       ========================================================================= */
+    const HEX_SIZE = 52;
+    const SQRT3 = Math.sqrt(3);
+
+    function axialToPixel(q, r) {
+      return {
+        x: HEX_SIZE * (SQRT3 * q + (SQRT3 / 2) * r),
+        y: HEX_SIZE * (1.5 * r)
+      };
+    }
+
+    function hexCorners(cx, cy, size = HEX_SIZE) {
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 180) * (60 * i - 30); // pointy-top
+        pts.push({
+          x: cx + size * Math.cos(angle),
+          y: cy + size * Math.sin(angle)
+        });
+      }
+      return pts;
+    }
+
+    function generateBoard(mapMode = 'balanced') {
+      const coords = [];
+      for (let r = -2; r <= 2; r++) {
+        const q1 = Math.max(-2, -r - 2);
+        const q2 = Math.min(2, -r + 2);
+        for (let q = q1; q <= q2; q++) {
+          coords.push({ q, r });
+        }
+      }
+
+      const terrains = shuffle([
+        'wood','wood','wood','wood',
+        'sheep','sheep','sheep','sheep',
+        'wheat','wheat','wheat','wheat',
+        'brick','brick','brick',
+        'ore','ore','ore',
+        'desert'
+      ]);
+
+      const baseNumbers = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+      let numbers = shuffle(baseNumbers);
+
+      const hexes = coords.map((c, idx) => {
+        const p = axialToPixel(c.q, c.r);
+        return {
+          id: idx,
+          q: c.q,
+          r: c.r,
+          x: Math.round(p.x * 10) / 10,
+          y: Math.round(p.y * 10) / 10,
+          terrain: terrains[idx],
+          number: null,
+          vertexIds: []
+        };
+      });
+
+      const isAdjacentHex = (a, b) => {
+        const dq = a.q - b.q;
+        const dr = a.r - b.r;
+        const ds = (-a.q - a.r) - (-b.q - b.r);
+        return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds)) === 1;
+      };
+
+      const nonDesert = hexes.filter(h => h.terrain !== 'desert');
+      if (mapMode === 'balanced') {
+        for (let attempt = 0; attempt < 250; attempt++) {
+          numbers = shuffle(baseNumbers);
+          nonDesert.forEach((h, i) => { h.number = numbers[i]; });
+          let bad = false;
+          for (let i = 0; i < nonDesert.length; i++) {
+            const hi = nonDesert[i];
+            if (hi.number !== 6 && hi.number !== 8) continue;
+            for (let j = i + 1; j < nonDesert.length; j++) {
+              const hj = nonDesert[j];
+              if ((hj.number === 6 || hj.number === 8) && isAdjacentHex(hi, hj)) {
+                bad = true;
+                break;
+              }
+            }
+            if (bad) break;
+          }
+          if (!bad) break;
+        }
+      } else {
+        nonDesert.forEach((h, i) => { h.number = numbers[i]; });
+      }
+
+      // Deduplicação de vértices e arestas
+      const vertices = [];
+      const vertexKeyMap = new Map();
+      const edges = [];
+      const edgeKeyMap = new Map();
+
+      function getOrCreateVertex(x, y) {
+        const kx = Math.round(x * 2);
+        const ky = Math.round(y * 2);
+        const key = `${kx}_${ky}`;
+        if (vertexKeyMap.has(key)) return vertexKeyMap.get(key);
+        const id = vertices.length;
+        vertices.push({
+          id,
+          x: Math.round(x * 10) / 10,
+          y: Math.round(y * 10) / 10,
+          hexIds: [],
+          adjVertices: [],
+          adjEdges: [],
+          owner: null,
+          building: null, // 'settlement' | 'city'
+          port: null
+        });
+        vertexKeyMap.set(key, id);
+        return id;
+      }
+
+      function getOrCreateEdge(v1, v2) {
+        const a = Math.min(v1, v2);
+        const b = Math.max(v1, v2);
+        const key = `${a}_${b}`;
+        if (edgeKeyMap.has(key)) return edgeKeyMap.get(key);
+        const id = edges.length;
+        edges.push({
+          id,
+          v1: a,
+          v2: b,
+          owner: null,
+          hexCount: 0
+        });
+        edgeKeyMap.set(key, id);
+        vertices[a].adjVertices.push(b);
+        vertices[b].adjVertices.push(a);
+        vertices[a].adjEdges.push(id);
+        vertices[b].adjEdges.push(id);
+        return id;
+      }
+
+      hexes.forEach((hex) => {
+        const pts = hexCorners(hex.x, hex.y, HEX_SIZE);
+        const vIds = pts.map(pt => getOrCreateVertex(pt.x, pt.y));
+        hex.vertexIds = vIds;
+        vIds.forEach(vid => {
+          if (!vertices[vid].hexIds.includes(hex.id)) {
+            vertices[vid].hexIds.push(hex.id);
+          }
+        });
+        for (let i = 0; i < 6; i++) {
+          const eid = getOrCreateEdge(vIds[i], vIds[(i + 1) % 6]);
+          edges[eid].hexCount += 1;
+        }
+      });
+
+      // Construir ciclo costeiro ordenado para distribuir os 9 portos oficiais
+      const coastalEdges = edges.filter(e => e.hexCount === 1);
+      const coastalAdj = new Map();
+      coastalEdges.forEach(e => {
+        if (!coastalAdj.has(e.v1)) coastalAdj.set(e.v1, []);
+        if (!coastalAdj.has(e.v2)) coastalAdj.set(e.v2, []);
+        coastalAdj.get(e.v1).push({ v: e.v2, eid: e.id });
+        coastalAdj.get(e.v2).push({ v: e.v1, eid: e.id });
+      });
+
+      // Percorrer perímetro costeiro em ordem contínua
+      const orderedCoastalEdges = [];
+      const visitedEdges = new Set();
+      let currV = coastalEdges[0].v1;
+      for (let step = 0; step < coastalEdges.length; step++) {
+        const nextList = coastalAdj.get(currV) || [];
+        const next = nextList.find(n => !visitedEdges.has(n.eid));
+        if (!next) break;
+        visitedEdges.add(next.eid);
+        orderedCoastalEdges.push(edges[next.eid]);
+        currV = next.v;
+      }
+
+      // 9 Portos oficiais (4 genéricos 3:1 e 5 específicos 2:1)
+      const portTypes = shuffle(['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
+      const portIndices = [0, 3, 7, 10, 13, 17, 20, 23, 27];
+      const ports = [];
+
+      portIndices.forEach((edgeIdx, pIdx) => {
+        const e = orderedCoastalEdges[edgeIdx % orderedCoastalEdges.length];
+        if (!e) return;
+        const type = portTypes[pIdx];
+        const v1 = vertices[e.v1];
+        const v2 = vertices[e.v2];
+        const mx = (v1.x + v2.x) / 2;
+        const my = (v1.y + v2.y) / 2;
+        const dist = Math.hypot(mx, my) || 1;
+        const px = Math.round((mx + (mx / dist) * 34) * 10) / 10;
+        const py = Math.round((my + (my / dist) * 34) * 10) / 10;
+
+        ports.push({
+          id: pIdx,
+          type,
+          ratio: type === 'any' ? 3 : 2,
+          v1: e.v1,
+          v2: e.v2,
+          x: px,
+          y: py
+        });
+        v1.port = type;
+        v2.port = type;
+      });
+
+      const desertHex = hexes.find(h => h.terrain === 'desert') || hexes[0];
+
+      return {
+        hexes,
+        vertices,
+        edges,
+        ports,
+        robberHexId: desertHex.id
+      };
+    }
+
+    /* =========================================================================
+       4. REGRAS DE VALIDAÇÃO, MAIOR ESTRADA E PONTOS DE VITÓRIA
+       ========================================================================= */
+    function getPlayerTradeRates(board, playerId) {
+      const rates = { wood: 4, brick: 4, sheep: 4, wheat: 4, ore: 4 };
+      board.vertices.forEach(v => {
+        if (v.owner === playerId && v.port) {
+          if (v.port === 'any') {
+            RESOURCES.forEach(r => { rates[r] = Math.min(rates[r], 3); });
+          } else if (rates[v.port]) {
+            rates[v.port] = 2;
+          }
+        }
+      });
+      return rates;
+    }
+
+    function getValidSettlementVertices(board, playerId, isSetup) {
+      const valid = [];
+      for (const v of board.vertices) {
+        if (v.owner !== null) continue;
+        // Regra da Distância: nenhum vértice adjacente pode estar ocupado
+        const blocked = v.adjVertices.some(av => board.vertices[av].owner !== null);
+        if (blocked) continue;
+        if (isSetup) {
+          valid.push(v.id);
+        } else {
+          // Fora do setup, precisa estar conectado a uma estrada própria
+          const hasRoad = v.adjEdges.some(eid => board.edges[eid].owner === playerId);
+          if (hasRoad) valid.push(v.id);
+        }
+      }
+      return valid;
+    }
+
+    function getValidRoadEdges(board, playerId, setupVertexId = null) {
+      const valid = [];
+      for (const e of board.edges) {
+        if (e.owner !== null) continue;
+        if (setupVertexId !== null) {
+          if (e.v1 === setupVertexId || e.v2 === setupVertexId) valid.push(e.id);
+          continue;
+        }
+        const endpoints = [e.v1, e.v2];
+        let connects = false;
+        for (const vid of endpoints) {
+          const v = board.vertices[vid];
+          if (v.owner === playerId) {
+            connects = true;
+            break;
+          }
+          // Se o vértice tem construção de oponente, ele bloqueia passagem de estrada
+          if (v.owner !== null && v.owner !== playerId) continue;
+          const adjOwnRoad = v.adjEdges.some(ae => ae !== e.id && board.edges[ae].owner === playerId);
+          if (adjOwnRoad) {
+            connects = true;
+            break;
+          }
+        }
+        if (connects) valid.push(e.id);
+      }
+      return valid;
+    }
+
+    function getValidCityVertices(board, playerId) {
+      return board.vertices
+        .filter(v => v.owner === playerId && v.building === 'settlement')
+        .map(v => v.id);
+    }
+
+    function computeLongestRoadForPlayer(board, playerId) {
+      const playerEdges = board.edges.filter(e => e.owner === playerId);
+      if (playerEdges.length === 0) return 0;
+
+      const adj = new Map();
+      playerEdges.forEach(e => {
+        if (!adj.has(e.v1)) adj.set(e.v1, []);
+        if (!adj.has(e.v2)) adj.set(e.v2, []);
+        adj.get(e.v1).push({ to: e.v2, eid: e.id });
+        adj.get(e.v2).push({ to: e.v1, eid: e.id });
+      });
+
+      let best = 0;
+      const used = new Set();
+
+      function dfs(currV, length) {
+        if (length > best) best = length;
+        const neighbors = adj.get(currV) || [];
+        for (const { to, eid } of neighbors) {
+          if (used.has(eid)) continue;
+          // Se atravessar vértice ocupado por oponente a partir do meio do caminho, para nele
+          used.add(eid);
+          const targetOwner = board.vertices[to].owner;
+          if (targetOwner !== null && targetOwner !== playerId) {
+            if (length + 1 > best) best = length + 1;
+          } else {
+            dfs(to, length + 1);
+          }
+          used.delete(eid);
+        }
+      }
+
+      for (const startV of adj.keys()) {
+        dfs(startV, 0);
+      }
+      return best;
+    }
+
+    function countBuildings(board, playerId) {
+      let roads = 0, settlements = 0, cities = 0;
+      board.edges.forEach(e => { if (e.owner === playerId) roads++; });
+      board.vertices.forEach(v => {
+        if (v.owner === playerId) {
+          if (v.building === 'settlement') settlements++;
+          else if (v.building === 'city') cities++;
+        }
+      });
+      return { roads, settlements, cities };
+    }
+
+    function calculateVP(state, player, includeSecret = true) {
+      const b = countBuildings(state.board, player.id);
+      let vp = b.settlements + b.cities * 2;
+      if (state.longestRoadHolder === player.id) vp += 2;
+      if (state.largestArmyHolder === player.id) vp += 2;
+      if (includeSecret && Array.isArray(player.devCards)) {
+        vp += player.devCards.filter(c => c.type === 'vp').length;
+      }
+      return vp;
+    }
+
+    function updateAwards(state) {
+      // Maior Estrada (>= 5)
+      let currentBestRoad = state.longestRoadHolder
+        ? computeLongestRoadForPlayer(state.board, state.longestRoadHolder)
+        : 4;
+      if (state.longestRoadHolder && currentBestRoad < 5) {
+        state.longestRoadHolder = null;
+        currentBestRoad = 4;
+      }
+
+      const roadLengths = state.players.map(p => ({
+        id: p.id,
+        len: computeLongestRoadForPlayer(state.board, p.id)
+      }));
+      roadLengths.forEach(r => {
+        const p = state.players.find(pl => pl.id === r.id);
+        if (p) p.longestRoadLen = r.len;
+      });
+
+      const maxLen = Math.max(...roadLengths.map(r => r.len));
+      if (maxLen >= 5) {
+        const leaders = roadLengths.filter(r => r.len === maxLen);
+        if (state.longestRoadHolder === null) {
+          if (leaders.length === 1) state.longestRoadHolder = leaders[0].id;
+        } else if (maxLen > currentBestRoad && leaders.length === 1) {
+          state.longestRoadHolder = leaders[0].id;
+        }
+      }
+
+      // Maior Exército (>= 3 cavaleiros)
+      let currentArmy = state.largestArmyHolder
+        ? (state.players.find(p => p.id === state.largestArmyHolder)?.knightsPlayed || 2)
+        : 2;
+      state.players.forEach(p => {
+        if (p.knightsPlayed >= 3 && p.knightsPlayed > currentArmy) {
+          state.largestArmyHolder = p.id;
+          currentArmy = p.knightsPlayed;
+        }
+      });
+    }
+
+    /* =========================================================================
+       5. SESSÃO, REDE (PEERJS + BROADCASTCHANNEL) E HOST AUTORITATIVO
+       ========================================================================= */
+    const STORAGE_KEY = 'catan_mobile_session_v2';
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.playerId) return parsed;
+        }
+      } catch (_) {}
+      const fresh = {
+        playerId: 'P_' + uid(8),
+        nickname: '',
+        avatar: AVATARS[0],
+        lastRoom: ''
+      };
+      saveSession(fresh);
+      return fresh;
+    }
+
+    function saveSession(s) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (_) {}
+    }
+
+    const Session = loadSession();
+
+    const Net = {
+      role: null,        // 'host' | 'client'
+      mode: 'p2p',       // 'p2p' | 'local'
+      roomCode: null,
+      myId: Session.playerId,
+      peer: null,
+      hostConn: null,
+      clients: new Map(), // playerId -> DataConnection
+      bc: null,           // BroadcastChannel para testes em abas locais
+      hostState: null,    // Estado mestre (apenas no Host)
+      clientState: null,  // Estado sanitizado recebido (em todos)
+      botTimer: null,
+      reconnectTimer: null,
+
+      setBadge(text) {
+        const el = document.getElementById('network-badge');
+        if (!text) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.textContent = text;
+        el.classList.remove('hidden');
+      },
+
+      cleanup() {
+        if (this.botTimer) { clearTimeout(this.botTimer); this.botTimer = null; }
+        if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+        this.clients.forEach(c => { try { c.close(); } catch (_) {} });
+        this.clients.clear();
+        if (this.hostConn) { try { this.hostConn.close(); } catch (_) {} this.hostConn = null; }
+        if (this.peer) { try { this.peer.destroy(); } catch (_) {} this.peer = null; }
+        if (this.bc) { try { this.bc.close(); } catch (_) {} this.bc = null; }
+        this.role = null;
+        this.roomCode = null;
+        this.hostState = null;
+        this.clientState = null;
+        this.setBadge('');
+      },
+
+      createRoom(mode = 'p2p') {
+        this.cleanup();
+        this.role = 'host';
+        this.mode = mode;
+        this.roomCode = uid(4);
+        Session.lastRoom = this.roomCode;
+        saveSession(Session);
+
+        const nick = (Session.nickname || 'Capitão').trim() || 'Capitão';
+        this.hostState = this.createInitialLobbyState(this.roomCode, mode, {
+          id: this.myId,
+          nickname: nick,
+          avatar: Session.avatar,
+          isBot: false,
+          connected: true
+        });
+
+        // BroadcastChannel sempre ativo para suporte instantâneo em múltiplas abas locais
+        this.setupBroadcastChannel(this.roomCode);
+
+        if (mode === 'p2p' && typeof Peer !== 'undefined') {
+          this.setBadge('P2P • Conectando...');
+          try {
+            const peerId = `catan-mobile-room-${this.roomCode}`;
+            this.peer = new Peer(peerId, { debug: 0 });
+            this.peer.on('open', () => {
+              this.setBadge(`ONLINE • ${this.roomCode}`);
+              this.broadcastState();
+            });
+            this.peer.on('connection', (conn) => {
+              this.bindHostConnection(conn);
+            });
+            this.peer.on('error', (err) => {
+              if (err && err.type === 'unavailable-id') {
+                showToast('Código em uso, gerando nova sala...', 'warn');
+                this.createRoom('p2p');
+              } else {
+                this.setBadge(`LOCAL/P2P • ${this.roomCode}`);
+              }
+            });
+          } catch (_) {
+            this.setBadge(`LOCAL • ${this.roomCode}`);
+          }
+        } else {
+          this.setBadge(`LOCAL • ${this.roomCode}`);
+        }
+
+        this.broadcastState();
+      },
+
+      joinRoom(code) {
+        const clean = (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (clean.length !== 4) {
+          showToast('Digite um código válido de 4 caracteres.', 'error');
+          return;
+        }
+        this.cleanup();
+        this.role = 'client';
+        this.roomCode = clean;
+        Session.lastRoom = clean;
+        saveSession(Session);
+
+        this.setupBroadcastChannel(clean);
+        this.setBadge(`Conectando ${clean}...`);
+
+        // Primeiro tenta via BroadcastChannel (instantâneo se for outra aba local)
+        const joinPayload = {
+          type: 'JOIN',
+          playerId: this.myId,
+          nickname: (Session.nickname || 'Colono').trim() || 'Colono',
+          avatar: Session.avatar
+        };
+        if (this.bc) {
+          this.bc.postMessage({ ...joinPayload, _viaBC: true });
+        }
+
+        // Em paralelo, tenta conexão PeerJS WebRTC P2P
+        if (typeof Peer !== 'undefined') {
+          try {
+            this.peer = new Peer({ debug: 0 });
+            this.peer.on('open', () => {
+              const targetId = `catan-mobile-room-${clean}`;
+              const conn = this.peer.connect(targetId, { reliable: true });
+              this.hostConn = conn;
+              conn.on('open', () => {
+                this.setBadge(`ONLINE • ${clean}`);
+                conn.send(joinPayload);
+              });
+              conn.on('data', (msg) => {
+                this.clientHandleMessage(msg);
+              });
+              conn.on('close', () => {
+                this.setBadge('Reconectando...');
+                this.scheduleReconnect();
+              });
+              conn.on('error', () => {
+                this.scheduleReconnect();
+              });
+            });
+            this.peer.on('error', () => {
+              // Se já estiver conectado via BC, ignora erro P2P
+              if (!this.clientState) {
+                this.setBadge('Tentando sala...');
+              }
+            });
+          } catch (_) {}
+        }
+
+        // Timeout amigável caso a sala não exista
+        setTimeout(() => {
+          if (this.role === 'client' && !this.clientState) {
+            showToast('Sala não encontrada. Verifique o código com o Host.', 'error');
+            this.cleanup();
+            showScreen('home');
+          }
+        }, 7000);
+      },
+
+      scheduleReconnect() {
+        if (this.role !== 'client' || !this.roomCode) return;
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => {
+          if (this.role !== 'client' || !this.roomCode) return;
+          const joinPayload = {
+            type: 'JOIN',
+            playerId: this.myId,
+            nickname: (Session.nickname || 'Colono').trim() || 'Colono',
+            avatar: Session.avatar
+          };
+          if (this.bc) this.bc.postMessage({ ...joinPayload, _viaBC: true });
+          if (this.peer && !this.peer.destroyed) {
+            try {
+              const conn = this.peer.connect(`catan-mobile-room-${this.roomCode}`, { reliable: true });
+              this.hostConn = conn;
+              conn.on('open', () => {
+                this.setBadge(`ONLINE • ${this.roomCode}`);
+                conn.send(joinPayload);
+                showToast('Reconectado à sala!', 'ok');
+              });
+              conn.on('data', (msg) => this.clientHandleMessage(msg));
+            } catch (_) {}
+          }
+        }, 2200);
+      },
+
+      setupBroadcastChannel(roomCode) {
+        if (typeof BroadcastChannel === 'undefined') return;
+        try {
+          this.bc = new BroadcastChannel(`catan_room_${roomCode}`);
+          this.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg) return;
+            if (this.role === 'host') {
+              if (msg.type === 'STATE' || msg.type === 'ERROR') return;
+              this.hostHandleMessage(msg, null);
+            } else if (this.role === 'client') {
+              if (msg.type === 'STATE' && msg.targetId && msg.targetId !== this.myId) return;
+              if (msg.type === 'ERROR' && msg.targetId && msg.targetId !== this.myId) return;
+              if (msg.type === 'REACTION' && msg.senderId === this.myId) return;
+              if (msg.type === 'STATE' || msg.type === 'ERROR' || msg.type === 'REACTION') {
+                this.setBadge(`LOCAL • ${roomCode}`);
+                this.clientHandleMessage(msg);
+              }
+            }
+          };
+        } catch (_) {}
+      },
+
+      bindHostConnection(conn) {
+        let boundPlayerId = null;
+        conn.on('data', (msg) => {
+          if (msg && msg.playerId) {
+            boundPlayerId = msg.playerId;
+            this.clients.set(boundPlayerId, conn);
+          }
+          this.hostHandleMessage(msg, conn);
+        });
+        conn.on('close', () => {
+          if (boundPlayerId && this.hostState) {
+            const p = this.hostState.players.find(pl => pl.id === boundPlayerId);
+            if (p) {
+              p.connected = false;
+              this.broadcastState();
+            }
+          }
+        });
+      },
+
+      sendAction(action) {
+        const msg = { type: 'ACTION', playerId: this.myId, action };
+        if (this.role === 'host') {
+          this.hostHandleMessage(msg, null);
+        } else {
+          this.sendToHost(msg);
+        }
+      },
+
+      sendToHost(msg) {
+        if (this.hostConn && this.hostConn.open) {
+          try { this.hostConn.send(msg); return; } catch (_) {}
+        }
+        if (this.bc) {
+          this.bc.postMessage({ ...msg, _viaBC: true });
+        }
+      },
+
+      broadcastReaction(emoji, nickname) {
+        const msg = { type: 'REACTION', emoji, nickname, senderId: this.myId };
+        if (this.role === 'host') {
+          spawnReaction(emoji, nickname);
+          this.clients.forEach((conn) => { if (conn.open) conn.send(msg); });
+          if (this.bc) this.bc.postMessage(msg);
+        } else {
+          spawnReaction(emoji, nickname);
+          this.sendToHost(msg);
+        }
+      },
+
+      /* -----------------------------------------------------------------------
+         ESTADO INICIAL DO LOBBY & PARTIDA (HOST)
+         ----------------------------------------------------------------------- */
+      createInitialLobbyState(roomCode, mode, hostPlayer) {
+        return {
+          roomCode,
+          mode,
+          hostId: hostPlayer.id,
+          status: 'lobby', // 'lobby' | 'playing' | 'gameover'
+          settings: {
+            mapMode: 'balanced',
+            targetVP: 10
+          },
+          players: [
+            this.makePlayer(hostPlayer, 0)
+          ],
+          board: null,
+          phase: 'setup_settlement', // 'setup_settlement' | 'setup_road' | 'roll' | 'discard' | 'robber' | 'steal' | 'main' | 'roadBuilding'
+          postRobberPhase: 'main',
+          setupRound: 1,
+          setupLastVertex: null,
+          currentPlayerIndex: 0,
+          turnNumber: 1,
+          dice: [null, null],
+          diceSeq: 0,
+          lastRoll: null,
+          pendingDiscards: {}, // playerId -> countToDiscard
+          stealCandidates: [],
+          roadBuildingLeft: 0,
+          playedDevThisTurn: false,
+          devDeck: [],
+          longestRoadHolder: null,
+          largestArmyHolder: null,
+          tradeOffer: null,
+          winnerId: null,
+          statusMessage: 'Aguardando jogadores...'
+        };
+      },
+
+      makePlayer(info, colorIdx) {
+        return {
+          id: info.id,
+          nickname: info.nickname,
+          avatar: info.avatar || AVATARS[colorIdx % AVATARS.length],
+          color: PLAYER_COLORS[colorIdx % PLAYER_COLORS.length],
+          isBot: Boolean(info.isBot),
+          connected: info.connected !== false,
+          resources: emptyResources(),
+          devCards: [], // { id, type, boughtTurn }
+          knightsPlayed: 0,
+          longestRoadLen: 0
+        };
+      },
+
+      sanitizeStateFor(viewerId) {
+        const s = this.hostState;
+        if (!s) return null;
+        const isOver = s.status === 'gameover';
+        return {
+          roomCode: s.roomCode,
+          mode: s.mode,
+          hostId: s.hostId,
+          status: s.status,
+          settings: { ...s.settings },
+          board: s.board,
+          phase: s.phase,
+          postRobberPhase: s.postRobberPhase,
+          setupRound: s.setupRound,
+          setupLastVertex: s.setupLastVertex,
+          currentPlayerIndex: s.currentPlayerIndex,
+          turnNumber: s.turnNumber,
+          dice: [...s.dice],
+          diceSeq: s.diceSeq,
+          lastRoll: s.lastRoll,
+          pendingDiscards: { ...s.pendingDiscards },
+          stealCandidates: [...s.stealCandidates],
+          roadBuildingLeft: s.roadBuildingLeft,
+          playedDevThisTurn: s.playedDevThisTurn,
+          devDeckCount: s.devDeck.length,
+          longestRoadHolder: s.longestRoadHolder,
+          largestArmyHolder: s.largestArmyHolder,
+          tradeOffer: s.tradeOffer ? { ...s.tradeOffer } : null,
+          winnerId: s.winnerId,
+          statusMessage: s.statusMessage,
+          players: s.players.map(p => {
+            const isSelf = p.id === viewerId;
+            return {
+              id: p.id,
+              nickname: p.nickname,
+              avatar: p.avatar,
+              color: p.color,
+              isBot: p.isBot,
+              connected: p.connected,
+              knightsPlayed: p.knightsPlayed,
+              longestRoadLen: p.longestRoadLen,
+              resourceCount: sumResources(p.resources),
+              devCardCount: p.devCards.length,
+              publicVP: s.board ? calculateVP(s, p, false) : 0,
+              totalVP: (isSelf || isOver) && s.board ? calculateVP(s, p, true) : null,
+              // Informação privada visível apenas ao próprio jogador (ou no fim de jogo)
+              resources: isSelf ? { ...p.resources } : null,
+              devCards: (isSelf || isOver) ? p.devCards.map(c => ({ ...c })) : null
+            };
+          })
+        };
+      },
+
+      sendErrorTo(playerId, message, conn = null) {
+        const payload = { type: 'ERROR', targetId: playerId, message };
+        if (playerId === this.myId) {
+          this.clientHandleMessage(payload);
+          return;
+        }
+        const targetConn = conn || this.clients.get(playerId);
+        if (targetConn && targetConn.open) {
+          try { targetConn.send(payload); } catch (_) {}
+        }
+        if (this.bc) this.bc.postMessage(payload);
+      },
+
+      broadcastState() {
+        if (!this.hostState) return;
+        // Atualiza o próprio Host
+        this.clientHandleMessage({
+          type: 'STATE',
+          targetId: this.myId,
+          state: this.sanitizeStateFor(this.myId)
+        });
+
+        // Envia versão sanitizada específica para cada cliente humano
+        this.hostState.players.forEach(p => {
+          if (p.id === this.myId || p.isBot) return;
+          const sanitized = this.sanitizeStateFor(p.id);
+          const payload = { type: 'STATE', targetId: p.id, state: sanitized };
+          const conn = this.clients.get(p.id);
+          if (conn && conn.open) {
+            try { conn.send(payload); } catch (_) {}
+          }
+          if (this.bc) {
+            this.bc.postMessage(payload);
+          }
+        });
+
+        this.scheduleBotIfNeeded();
+      },
+
+      /* -----------------------------------------------------------------------
+         PROCESSAMENTO AUTORITATIVO NO HOST
+         ----------------------------------------------------------------------- */
+      hostHandleMessage(msg, conn = null) {
+        if (!msg) return;
+
+        if (msg.type === 'STATE' || msg.type === 'ERROR') {
+          this.clientHandleMessage(msg);
+          return;
+        }
+
+        if (!this.hostState) return;
+        const s = this.hostState;
+
+        if (msg.type === 'REACTION') {
+          spawnReaction(msg.emoji, msg.nickname);
+          this.clients.forEach((c, pid) => {
+            if (pid !== msg.senderId && c.open) {
+              try { c.send(msg); } catch (_) {}
+            }
+          });
+          if (this.bc && !msg._viaBC) this.bc.postMessage(msg);
+          return;
+        }
+
+        if (msg.type === 'JOIN') {
+          const existing = s.players.find(p => p.id === msg.playerId);
+          if (existing) {
+            existing.connected = true;
+            if (msg.nickname) existing.nickname = msg.nickname.slice(0, 14);
+            if (msg.avatar) existing.avatar = msg.avatar;
+            this.broadcastState();
+            return;
+          }
+          if (s.status !== 'lobby') {
+            this.sendErrorTo(msg.playerId, 'Esta partida já está em andamento.', conn);
+            return;
+          }
+          if (s.players.length >= 4) {
+            this.sendErrorTo(msg.playerId, 'A sala já está cheia (máximo 4 jogadores).', conn);
+            return;
+          }
+          s.players.push(this.makePlayer({
+            id: msg.playerId,
+            nickname: (msg.nickname || 'Colono').slice(0, 14),
+            avatar: msg.avatar || AVATARS[s.players.length],
+            isBot: false,
+            connected: true
+          }, s.players.length));
+          this.broadcastState();
+          return;
+        }
+
+        if (msg.type === 'ACTION') {
+          this.hostProcessAction(msg.playerId, msg.action, conn);
+        }
+      },
+
+      hostProcessAction(playerId, action, conn = null) {
+        const s = this.hostState;
+        if (!s || !action) return;
+
+        // Ações de Lobby
+        if (action.kind === 'UPDATE_SETTINGS') {
+          if (playerId !== s.hostId || s.status !== 'lobby') return;
+          if (action.mapMode) s.settings.mapMode = action.mapMode;
+          if (action.targetVP) s.settings.targetVP = Number(action.targetVP) || 10;
+          this.broadcastState();
+          return;
+        }
+
+        if (action.kind === 'ADD_BOT') {
+          if (playerId !== s.hostId || s.status !== 'lobby') return;
+          if (s.players.length >= 4) return;
+          const botNames = ['Capitão Bot', 'Baronesa IA', 'Mercador IA', 'Almirante IA'];
+          const usedNames = new Set(s.players.map(p => p.nickname));
+          const botName = botNames.find(n => !usedNames.has(n)) || `Bot ${s.players.length + 1}`;
+          s.players.push(this.makePlayer({
+            id: 'BOT_' + uid(6),
+            nickname: botName,
+            avatar: '🤖',
+            isBot: true,
+            connected: true
+          }, s.players.length));
+          this.broadcastState();
+          return;
+        }
+
+        if (action.kind === 'REMOVE_PLAYER') {
+          if (playerId !== s.hostId || s.status !== 'lobby') return;
+          if (action.targetId === s.hostId) return;
+          s.players = s.players.filter(p => p.id !== action.targetId);
+          s.players.forEach((p, idx) => { p.color = PLAYER_COLORS[idx]; });
+          this.broadcastState();
+          return;
+        }
+
+        if (action.kind === 'START_GAME' || action.kind === 'PLAY_AGAIN') {
+          if (playerId !== s.hostId) return;
+          if (s.players.length < 2) {
+            this.sendErrorTo(playerId, 'Adicione pelo menos 2 jogadores (ou um Bot) para iniciar.', conn);
+            return;
+          }
+          this.startNewMatch();
+          return;
+        }
+
+        if (s.status !== 'playing') return;
+
+        const player = s.players.find(p => p.id === playerId);
+        if (!player) return;
+
+        // Ação de Descarte (qualquer jogador listado em pendingDiscards pode descartar)
+        if (action.kind === 'DISCARD') {
+          if (s.phase !== 'discard') return;
+          const needed = s.pendingDiscards[playerId];
+          if (!needed) return;
+          const give = action.resources || {};
+          let totalGive = 0;
+          for (const r of RESOURCES) {
+            const amt = Math.max(0, Math.floor(give[r] || 0));
+            if (amt > player.resources[r]) {
+              this.sendErrorTo(playerId, 'Recursos insuficientes para descarte.', conn);
+              return;
+            }
+            totalGive += amt;
+          }
+          if (totalGive !== needed) {
+            this.sendErrorTo(playerId, `Você precisa descartar exatamente ${needed} cartas.`, conn);
+            return;
+          }
+          RESOURCES.forEach(r => { player.resources[r] -= Math.floor(give[r] || 0); });
+          delete s.pendingDiscards[playerId];
+
+          if (Object.keys(s.pendingDiscards).length === 0) {
+            s.phase = 'robber';
+            const curr = s.players[s.currentPlayerIndex];
+            s.statusMessage = `${curr.nickname}: mova o Ladrão para outro terreno!`;
+          } else {
+            s.statusMessage = `${player.nickname} descartou ${needed} cartas. Aguardando demais...`;
+          }
+          this.broadcastState();
+          return;
+        }
+
+        // Resposta a Oferta de Troca entre jogadores
+        if (action.kind === 'RESPOND_TRADE') {
+          const offer = s.tradeOffer;
+          if (!offer || offer.fromId === playerId) return;
+          if (offer.declinedBy.includes(playerId)) return;
+
+          if (!action.accept) {
+            offer.declinedBy.push(playerId);
+            const eligibleOthers = s.players.filter(p => p.id !== offer.fromId).length;
+            if (offer.declinedBy.length >= eligibleOthers) {
+              s.tradeOffer = null;
+              s.statusMessage = `Oferta de troca recusada por todos.`;
+            }
+            this.broadcastState();
+            return;
+          }
+
+          // Validar se ambos ainda têm os recursos
+          const sender = s.players.find(p => p.id === offer.fromId);
+          if (!sender || !canAfford(sender.resources, offer.give) || !canAfford(player.resources, offer.want)) {
+            this.sendErrorTo(playerId, 'Você não possui os recursos solicitados para aceitar a troca.', conn);
+            return;
+          }
+          RESOURCES.forEach(r => {
+            const g = offer.give[r] || 0;
+            const w = offer.want[r] || 0;
+            sender.resources[r] = sender.resources[r] - g + w;
+            player.resources[r] = player.resources[r] - w + g;
+          });
+          s.tradeOffer = null;
+          s.statusMessage = `🤝 ${sender.nickname} e ${player.nickname} concluíram uma troca!`;
+          this.broadcastState();
+          return;
+        }
+
+        // A partir daqui, somente o jogador da vez pode agir
+        const active = s.players[s.currentPlayerIndex];
+        if (active.id !== playerId) {
+          this.sendErrorTo(playerId, 'Aguarde a sua vez!', conn);
+          return;
+        }
+
+        // 1) SETUP: FUNDAÇÃO DE VILA
+        if (action.kind === 'PLACE_SETTLEMENT' && s.phase === 'setup_settlement') {
+          const valid = getValidSettlementVertices(s.board, playerId, true);
+          if (!valid.includes(action.vertexId)) {
+            this.sendErrorTo(playerId, 'Local inválido para Vila (respeite a regra da distância).', conn);
+            return;
+          }
+          const v = s.board.vertices[action.vertexId];
+          v.owner = playerId;
+          v.building = 'settlement';
+          s.setupLastVertex = v.id;
+
+          // Na 2ª rodada de fundação, recebe 1 recurso de cada terreno adjacente
+          if (s.setupRound === 2) {
+            const gained = [];
+            v.hexIds.forEach(hid => {
+              const hex = s.board.hexes[hid];
+              if (hex && hex.terrain !== 'desert') {
+                player.resources[hex.terrain] += 1;
+                gained.push(RES_META[hex.terrain].icon);
+              }
+            });
+            s.statusMessage = `${player.nickname} fundou a 2ª Vila (${gained.join(' ') || 'Costa'}) — construa sua Estrada!`;
+          } else {
+            s.statusMessage = `${player.nickname} fundou sua 1ª Vila — agora construa uma Estrada adjacente.`;
+          }
+
+          s.phase = 'setup_road';
+          this.broadcastState();
+          return;
+        }
+
+        // 2) SETUP: ESTRADA INICIAL
+        if (action.kind === 'PLACE_ROAD' && s.phase === 'setup_road') {
+          const valid = getValidRoadEdges(s.board, playerId, s.setupLastVertex);
+          if (!valid.includes(action.edgeId)) {
+            this.sendErrorTo(playerId, 'Construa a estrada conectada à Vila recém-fundada.', conn);
+            return;
+          }
+          s.board.edges[action.edgeId].owner = playerId;
+          s.setupLastVertex = null;
+
+          // Avança Snake Draft
+          if (s.setupRound === 1) {
+            if (s.currentPlayerIndex < s.players.length - 1) {
+              s.currentPlayerIndex += 1;
+              s.phase = 'setup_settlement';
+            } else {
+              s.setupRound = 2;
+              s.phase = 'setup_settlement';
+            }
+          } else {
+            if (s.currentPlayerIndex > 0) {
+              s.currentPlayerIndex -= 1;
+              s.phase = 'setup_settlement';
+            } else {
+              // Fim da fundação -> Início oficial do jogo!
+              s.phase = 'roll';
+              s.turnNumber = 1;
+              s.statusMessage = `Fundação concluída! Vez de ${s.players[0].nickname} jogar os dados.`;
+              this.broadcastState();
+              return;
+            }
+          }
+          const nextP = s.players[s.currentPlayerIndex];
+          s.statusMessage = `Fundação (${s.setupRound}/2): ${nextP.nickname}, escolha local da Vila.`;
+          this.broadcastState();
+          return;
+        }
+
+        // 3) JOGAR OS DADOS
+        if (action.kind === 'ROLL_DICE' && s.phase === 'roll') {
+          const d1 = Math.floor(Math.random() * 6) + 1;
+          const d2 = Math.floor(Math.random() * 6) + 1;
+          const total = d1 + d2;
+          s.dice = [d1, d2];
+          s.diceSeq += 1;
+          s.lastRoll = total;
+
+          if (total === 7) {
+            const pending = {};
+            s.players.forEach(p => {
+              const cnt = sumResources(p.resources);
+              if (cnt > 7) pending[p.id] = Math.floor(cnt / 2);
+            });
+            s.postRobberPhase = 'main';
+            if (Object.keys(pending).length > 0) {
+              s.pendingDiscards = pending;
+              s.phase = 'discard';
+              s.statusMessage = `🎲 7! Jogadores com +7 cartas precisam descartar metade.`;
+            } else {
+              s.phase = 'robber';
+              s.statusMessage = `🎲 7! ${player.nickname}, mova o Ladrão para bloquear um terreno.`;
+            }
+          } else {
+            // Distribui recursos
+            let produced = 0;
+            s.board.hexes.forEach(hex => {
+              if (hex.number !== total || hex.id === s.board.robberHexId || hex.terrain === 'desert') return;
+              hex.vertexIds.forEach(vid => {
+                const v = s.board.vertices[vid];
+                if (!v.owner) return;
+                const owner = s.players.find(p => p.id === v.owner);
+                if (!owner) return;
+                const amt = v.building === 'city' ? 2 : 1;
+                owner.resources[hex.terrain] += amt;
+                produced += amt;
+              });
+            });
+            s.phase = 'main';
+            s.statusMessage = produced > 0
+              ? `🎲 ${d1} + ${d2} = ${total}! A ilha produziu ${produced} recurso(s).`
+              : `🎲 ${d1} + ${d2} = ${total}! Nenhum recurso produzido neste lance.`;
+          }
+          this.broadcastState();
+          return;
+        }
+
+        // 4) MOVER O LADRÃO
+        if (action.kind === 'MOVE_ROBBER' && s.phase === 'robber') {
+          const hexId = action.hexId;
+          if (hexId === s.board.robberHexId || !s.board.hexes[hexId]) {
+            this.sendErrorTo(playerId, 'Mova o Ladrão para um hexágono diferente do atual.', conn);
+            return;
+          }
+          s.board.robberHexId = hexId;
+
+          // Identificar adversários adjacentes com pelo menos 1 carta
+          const victimSet = new Set();
+          s.board.hexes[hexId].vertexIds.forEach(vid => {
+            const v = s.board.vertices[vid];
+            if (v.owner && v.owner !== playerId) {
+              const opp = s.players.find(p => p.id === v.owner);
+              if (opp && sumResources(opp.resources) > 0) victimSet.add(opp.id);
+            }
+          });
+          const victims = Array.from(victimSet);
+
+          if (victims.length === 0) {
+            s.phase = s.postRobberPhase || 'main';
+            s.statusMessage = `${player.nickname} moveu o Ladrão. Ninguém para roubar neste terreno.`;
+          } else if (victims.length === 1) {
+            this.stealRandomCard(player, s.players.find(p => p.id === victims[0]));
+            s.phase = s.postRobberPhase || 'main';
+          } else {
+            s.stealCandidates = victims;
+            s.phase = 'steal';
+            s.statusMessage = `${player.nickname}, escolha de quem roubar 1 carta!`;
+          }
+          this.broadcastState();
+          return;
+        }
+
+        // 5) ROUBAR DE UM ADVERSÁRIO ESCOLHIDO
+        if (action.kind === 'STEAL_FROM' && s.phase === 'steal') {
+          if (!s.stealCandidates.includes(action.targetId)) return;
+          const victim = s.players.find(p => p.id === action.targetId);
+          if (victim) this.stealRandomCard(player, victim);
+          s.stealCandidates = [];
+          s.phase = s.postRobberPhase || 'main';
+          this.broadcastState();
+          return;
+        }
+
+        // 6) CONSTRUIR ESTRADA (Normal ou via carta Estradas Grátis)
+        if (action.kind === 'PLACE_ROAD' && (s.phase === 'main' || s.phase === 'roadBuilding')) {
+          const isFree = s.phase === 'roadBuilding';
+          const counts = countBuildings(s.board, playerId);
+          if (counts.roads >= 15) {
+            this.sendErrorTo(playerId, 'Limite máximo de 15 estradas atingido.', conn);
+            return;
+          }
+          if (!isFree && !canAfford(player.resources, COSTS.road)) {
+            this.sendErrorTo(playerId, 'Recursos insuficientes (1 Madeira + 1 Tijolo).', conn);
+            return;
+          }
+          const valid = getValidRoadEdges(s.board, playerId, null);
+          if (!valid.includes(action.edgeId)) {
+            this.sendErrorTo(playerId, 'Estrada deve conectar-se à sua rede.', conn);
+            return;
+          }
+          if (!isFree) {
+            player.resources.wood -= 1;
+            player.resources.brick -= 1;
+          }
+          s.board.edges[action.edgeId].owner = playerId;
+          updateAwards(s);
+
+          if (isFree) {
+            s.roadBuildingLeft -= 1;
+            const moreValid = getValidRoadEdges(s.board, playerId, null);
+            const newCounts = countBuildings(s.board, playerId);
+            if (s.roadBuildingLeft <= 0 || moreValid.length === 0 || newCounts.roads >= 15) {
+              s.roadBuildingLeft = 0;
+              s.phase = 'main';
+              s.statusMessage = `${player.nickname} concluiu Estradas Grátis!`;
+            } else {
+              s.statusMessage = `${player.nickname}: construa mais 1 estrada gratuita.`;
+            }
+          } else {
+            s.statusMessage = `🛣️ ${player.nickname} construiu uma Estrada.`;
+          }
+          this.checkVictoryAndBroadcast();
+          return;
+        }
+
+        // 7) CONSTRUIR VILA (FASE PRINCIPAL)
+        if (action.kind === 'PLACE_SETTLEMENT' && s.phase === 'main') {
+          const counts = countBuildings(s.board, playerId);
+          if (counts.settlements >= 5) {
+            this.sendErrorTo(playerId, 'Limite de 5 Vilas atingido (evolua para Cidade).', conn);
+            return;
+          }
+          if (!canAfford(player.resources, COSTS.settlement)) {
+            this.sendErrorTo(playerId, 'Recursos insuficientes para Vila.', conn);
+            return;
+          }
+          const valid = getValidSettlementVertices(s.board, playerId, false);
+          if (!valid.includes(action.vertexId)) {
+            this.sendErrorTo(playerId, 'Local inválido para Vila.', conn);
+            return;
+          }
+          Object.entries(COSTS.settlement).forEach(([r, amt]) => { player.resources[r] -= amt; });
+          const v = s.board.vertices[action.vertexId];
+          v.owner = playerId;
+          v.building = 'settlement';
+          updateAwards(s);
+          s.statusMessage = `🏡 ${player.nickname} fundou uma nova Vila!`;
+          this.checkVictoryAndBroadcast();
+          return;
+        }
+
+        // 8) EVOLUIR PARA CIDADE
+        if (action.kind === 'PLACE_CITY' && s.phase === 'main') {
+          const counts = countBuildings(s.board, playerId);
+          if (counts.cities >= 4) {
+            this.sendErrorTo(playerId, 'Limite máximo de 4 Cidades atingido.', conn);
+            return;
+          }
+          if (!canAfford(player.resources, COSTS.city)) {
+            this.sendErrorTo(playerId, 'Recursos insuficientes (2 Trigos + 3 Minérios).', conn);
+            return;
+          }
+          const valid = getValidCityVertices(s.board, playerId);
+          if (!valid.includes(action.vertexId)) {
+            this.sendErrorTo(playerId, 'Selecione uma de suas Vilas para evoluir.', conn);
+            return;
+          }
+          Object.entries(COSTS.city).forEach(([r, amt]) => { player.resources[r] -= amt; });
+          s.board.vertices[action.vertexId].building = 'city';
+          s.statusMessage = `🏰 ${player.nickname} construiu uma Cidade!`;
+          this.checkVictoryAndBroadcast();
+          return;
+        }
+
+        // 9) COMPRAR CARTA DE DESENVOLVIMENTO
+        if (action.kind === 'BUY_DEV' && s.phase === 'main') {
+          if (s.devDeck.length === 0) {
+            this.sendErrorTo(playerId, 'O baralho de Desenvolvimento acabou!', conn);
+            return;
+          }
+          if (!canAfford(player.resources, COSTS.dev)) {
+            this.sendErrorTo(playerId, 'Recursos insuficientes (1 Ovelha, 1 Trigo, 1 Minério).', conn);
+            return;
+          }
+          Object.entries(COSTS.dev).forEach(([r, amt]) => { player.resources[r] -= amt; });
+          const type = s.devDeck.pop();
+          player.devCards.push({ id: 'DC_' + uid(6), type, boughtTurn: s.turnNumber });
+          s.statusMessage = `📜 ${player.nickname} comprou uma carta de Desenvolvimento.`;
+          this.checkVictoryAndBroadcast();
+          return;
+        }
+
+        // 10) JOGAR CARTA DE DESENVOLVIMENTO (Cavaleiro pode ser jogado antes dos dados!)
+        if (action.kind === 'PLAY_DEV' && (s.phase === 'main' || s.phase === 'roll')) {
+          if (s.playedDevThisTurn) {
+            this.sendErrorTo(playerId, 'Você já jogou 1 carta de Desenvolvimento neste turno.', conn);
+            return;
+          }
+          const idx = player.devCards.findIndex(c => c.id === action.cardId);
+          if (idx === -1) return;
+          const card = player.devCards[idx];
+          if (card.type === 'vp') {
+            this.sendErrorTo(playerId, 'Cartas de Ponto de Vitória contam automaticamente!', conn);
+            return;
+          }
+          if (card.boughtTurn === s.turnNumber) {
+            this.sendErrorTo(playerId, 'Você não pode usar uma carta comprada no mesmo turno.', conn);
+            return;
+          }
+          if (s.phase === 'roll' && card.type !== 'knight') {
+            this.sendErrorTo(playerId, 'Antes de jogar os dados, apenas o Cavaleiro pode ser usado.', conn);
+            return;
+          }
+
+          player.devCards.splice(idx, 1);
+          s.playedDevThisTurn = true;
+
+          if (card.type === 'knight') {
+            player.knightsPlayed += 1;
+            updateAwards(s);
+            s.postRobberPhase = s.phase;
+            s.phase = 'robber';
+            s.statusMessage = `⚔️ ${player.nickname} jogou Cavaleiro! Mova o Ladrão.`;
+            this.checkVictoryAndBroadcast();
+            return;
+          }
+
+          if (card.type === 'roadBuilding') {
+            const valid = getValidRoadEdges(s.board, playerId, null);
+            const remaining = 15 - countBuildings(s.board, playerId).roads;
+            if (valid.length === 0 || remaining <= 0) {
+              s.statusMessage = `${player.nickname} jogou Estradas Grátis, mas não há locais disponíveis.`;
+            } else {
+              s.roadBuildingLeft = Math.min(2, remaining);
+              s.phase = 'roadBuilding';
+              s.statusMessage = `🛣️ ${player.nickname} jogou Estradas Grátis (${s.roadBuildingLeft} restante(s)).`;
+            }
+            this.broadcastState();
+            return;
+          }
+
+          if (card.type === 'yearOfPlenty') {
+            const r1 = action.res1;
+            const r2 = action.res2;
+            if (!RESOURCES.includes(r1) || !RESOURCES.includes(r2)) return;
+            player.resources[r1] += 1;
+            player.resources[r2] += 1;
+            s.statusMessage = `🌽 ${player.nickname} jogou Ano da Fartura (+${RES_META[r1].icon} +${RES_META[r2].icon}).`;
+            this.broadcastState();
+            return;
+          }
+
+          if (card.type === 'monopoly') {
+            const targetRes = action.res1;
+            if (!RESOURCES.includes(targetRes)) return;
+            let totalTaken = 0;
+            s.players.forEach(opp => {
+              if (opp.id === playerId) return;
+              const amt = opp.resources[targetRes] || 0;
+              if (amt > 0) {
+                opp.resources[targetRes] = 0;
+                player.resources[targetRes] += amt;
+                totalTaken += amt;
+              }
+            });
+            s.statusMessage = `💰 ${player.nickname} declarou Monopólio de ${RES_META[targetRes].name} (+${totalTaken})!`;
+            this.broadcastState();
+            return;
+          }
+        }
+
+        // 11) TROCA COM BANCO / PORTOS
+        if (action.kind === 'BANK_TRADE' && s.phase === 'main') {
+          const { giveRes, wantRes } = action;
+          if (!RESOURCES.includes(giveRes) || !RESOURCES.includes(wantRes) || giveRes === wantRes) return;
+          const rates = getPlayerTradeRates(s.board, playerId);
+          const ratio = rates[giveRes];
+          if ((player.resources[giveRes] || 0) < ratio) {
+            this.sendErrorTo(playerId, `Você precisa de ${ratio}x ${RES_META[giveRes].name}.`, conn);
+            return;
+          }
+          player.resources[giveRes] -= ratio;
+          player.resources[wantRes] += 1;
+          s.statusMessage = `⚓ ${player.nickname} trocou ${ratio} ${RES_META[giveRes].icon} por 1 ${RES_META[wantRes].icon}.`;
+          this.broadcastState();
+          return;
+        }
+
+        // 12) PROPOR / CANCELAR TROCA ENTRE JOGADORES
+        if (action.kind === 'PROPOSE_TRADE' && s.phase === 'main') {
+          const give = action.give || {};
+          const want = action.want || {};
+          if (sumResources(give) === 0 || sumResources(want) === 0) {
+            this.sendErrorTo(playerId, 'Selecione pelo menos 1 recurso para dar e 1 para receber.', conn);
+            return;
+          }
+          if (!canAfford(player.resources, give)) {
+            this.sendErrorTo(playerId, 'Você não tem os recursos oferecidos.', conn);
+            return;
+          }
+          s.tradeOffer = {
+            id: 'TR_' + uid(5),
+            fromId: playerId,
+            fromName: player.nickname,
+            give,
+            want,
+            declinedBy: []
+          };
+          s.statusMessage = `⚖️ ${player.nickname} propôs uma troca aos colonos!`;
+          this.broadcastState();
+          return;
+        }
+
+        if (action.kind === 'CANCEL_TRADE' && s.phase === 'main') {
+          if (s.tradeOffer && s.tradeOffer.fromId === playerId) {
+            s.tradeOffer = null;
+            s.statusMessage = `${player.nickname} cancelou a oferta de troca.`;
+            this.broadcastState();
+          }
+          return;
+        }
+
+        // 13) PASSAR O TURNO
+        if (action.kind === 'END_TURN' && s.phase === 'main') {
+          s.tradeOffer = null;
+          s.playedDevThisTurn = false;
+          s.currentPlayerIndex = (s.currentPlayerIndex + 1) % s.players.length;
+          s.turnNumber += 1;
+          s.phase = 'roll';
+          const next = s.players[s.currentPlayerIndex];
+          s.statusMessage = `Turno #${s.turnNumber} — Vez de ${next.nickname} jogar os dados.`;
+          this.broadcastState();
+          return;
+        }
+      },
+
+      stealRandomCard(thief, victim) {
+        const pool = [];
+        RESOURCES.forEach(r => {
+          for (let i = 0; i < (victim.resources[r] || 0); i++) pool.push(r);
+        });
+        if (pool.length === 0) return;
+        const stolen = pool[Math.floor(Math.random() * pool.length)];
+        victim.resources[stolen] -= 1;
+        thief.resources[stolen] += 1;
+        this.hostState.statusMessage = `😈 ${thief.nickname} roubou 1 carta de ${victim.nickname}!`;
+      },
+
+      startNewMatch() {
+        const s = this.hostState;
+        s.players = shuffle(s.players).map((p, idx) => ({
+          ...p,
+          color: PLAYER_COLORS[idx],
+          resources: emptyResources(),
+          devCards: [],
+          knightsPlayed: 0,
+          longestRoadLen: 0
+        }));
+
+        s.board = generateBoard(s.settings.mapMode);
+        s.status = 'playing';
+        s.phase = 'setup_settlement';
+        s.postRobberPhase = 'main';
+        s.setupRound = 1;
+        s.setupLastVertex = null;
+        s.currentPlayerIndex = 0;
+        s.turnNumber = 1;
+        s.dice = [null, null];
+        s.lastRoll = null;
+        s.pendingDiscards = {};
+        s.stealCandidates = [];
+        s.roadBuildingLeft = 0;
+        s.playedDevThisTurn = false;
+        s.longestRoadHolder = null;
+        s.largestArmyHolder = null;
+        s.tradeOffer = null;
+        s.winnerId = null;
+
+        // Baralho oficial de 25 cartas de desenvolvimento
+        s.devDeck = shuffle([
+          ...Array(14).fill('knight'),
+          ...Array(5).fill('vp'),
+          'roadBuilding', 'roadBuilding',
+          'yearOfPlenty', 'yearOfPlenty',
+          'monopoly', 'monopoly'
+        ]);
+
+        s.statusMessage = `Fundação (1/2): ${s.players[0].nickname}, escolha o local da 1ª Vila!`;
+        this.broadcastState();
+      },
+
+      checkVictoryAndBroadcast() {
+        const s = this.hostState;
+        const active = s.players[s.currentPlayerIndex];
+        const totalVP = calculateVP(s, active, true);
+        if (totalVP >= s.settings.targetVP) {
+          s.status = 'gameover';
+          s.winnerId = active.id;
+          s.tradeOffer = null;
+          s.statusMessage = `🏆 ${active.nickname} venceu a partida com ${totalVP} pontos!`;
+        }
+        this.broadcastState();
+      },
+
+      /* -----------------------------------------------------------------------
+         INTELIGÊNCIA ARTIFICIAL DOS BOTS (RODA EXCLUSIVAMENTE NO HOST)
+         ----------------------------------------------------------------------- */
+      scheduleBotIfNeeded() {
+        if (this.botTimer) { clearTimeout(this.botTimer); this.botTimer = null; }
+        const s = this.hostState;
+        if (!s || s.status !== 'playing') return;
+
+        // 1) Bots descartam rapidamente no 7
+        if (s.phase === 'discard') {
+          const botToDiscard = Object.keys(s.pendingDiscards).find(pid => {
+            const p = s.players.find(pl => pl.id === pid);
+            return p && p.isBot;
+          });
+          if (botToDiscard) {
+            this.botTimer = setTimeout(() => this.runBotDiscard(botToDiscard), 650);
+            return;
+          }
+        }
+
+        // 2) Bots respondem a ofertas de troca de humanos
+        if (s.tradeOffer) {
+          const botResponder = s.players.find(p =>
+            p.isBot && p.id !== s.tradeOffer.fromId && !s.tradeOffer.declinedBy.includes(p.id)
+          );
+          if (botResponder) {
+            this.botTimer = setTimeout(() => this.runBotTradeResponse(botResponder), 900);
+            return;
+          }
+        }
+
+        // 3) Turno do Bot ativo
+        const active = s.players[s.currentPlayerIndex];
+        if (!active || !active.isBot) return;
+
+        this.botTimer = setTimeout(() => this.runBotTurn(active), 820);
+      },
+
+      runBotDiscard(botId) {
+        const s = this.hostState;
+        if (!s || s.phase !== 'discard') return;
+        const bot = s.players.find(p => p.id === botId);
+        const need = s.pendingDiscards[botId];
+        if (!bot || !need) return;
+
+        const give = emptyResources();
+        let rem = need;
+        while (rem > 0) {
+          const sorted = [...RESOURCES].sort((a, b) => (bot.resources[b] - give[b]) - (bot.resources[a] - give[a]));
+          const pick = sorted[0];
+          if ((bot.resources[pick] - give[pick]) <= 0) break;
+          give[pick] += 1;
+          rem -= 1;
+        }
+        this.hostProcessAction(botId, { kind: 'DISCARD', resources: give });
+      },
+
+      runBotTradeResponse(bot) {
+        const s = this.hostState;
+        if (!s || !s.tradeOffer) return;
+        const offer = s.tradeOffer;
+        const canAccept = canAfford(bot.resources, offer.want);
+        const giveTotal = sumResources(offer.give);
+        const wantTotal = sumResources(offer.want);
+        // Bot aceita se puder pagar e a troca for justa ou vantajosa
+        const accept = canAccept && giveTotal >= wantTotal && Math.random() < 0.65;
+        this.hostProcessAction(bot.id, { kind: 'RESPOND_TRADE', accept });
+      },
+
+      runBotTurn(bot) {
+        const s = this.hostState;
+        if (!s || s.status !== 'playing') return;
+        const active = s.players[s.currentPlayerIndex];
+        if (!active || active.id !== bot.id) return;
+
+        // Setup Vila: escolhe vértice com maior pontuação de pips + diversidade
+        if (s.phase === 'setup_settlement') {
+          const valid = getValidSettlementVertices(s.board, bot.id, true);
+          let bestV = valid[0];
+          let bestScore = -1;
+          valid.forEach(vid => {
+            const v = s.board.vertices[vid];
+            const terrains = new Set();
+            let score = v.port ? 1.5 : 0;
+            v.hexIds.forEach(hid => {
+              const h = s.board.hexes[hid];
+              if (h && h.number) {
+                score += (PIPS[h.number] || 0);
+                terrains.add(h.terrain);
+              }
+            });
+            score += terrains.size * 1.4;
+            if (score > bestScore) { bestScore = score; bestV = vid; }
+          });
+          this.hostProcessAction(bot.id, { kind: 'PLACE_SETTLEMENT', vertexId: bestV });
+          return;
+        }
+
+        // Setup Estrada
+        if (s.phase === 'setup_road') {
+          const valid = getValidRoadEdges(s.board, bot.id, s.setupLastVertex);
+          const pick = valid[Math.floor(Math.random() * valid.length)];
+          this.hostProcessAction(bot.id, { kind: 'PLACE_ROAD', edgeId: pick });
+          return;
+        }
+
+        // Jogar Dados (ou Cavaleiro antes)
+        if (s.phase === 'roll') {
+          const playableKnight = !s.playedDevThisTurn && bot.devCards.find(c => c.type === 'knight' && c.boughtTurn < s.turnNumber);
+          if (playableKnight && Math.random() < 0.55) {
+            this.hostProcessAction(bot.id, { kind: 'PLAY_DEV', cardId: playableKnight.id });
+          } else {
+            this.hostProcessAction(bot.id, { kind: 'ROLL_DICE' });
+          }
+          return;
+        }
+
+        // Mover Ladrão para hex que prejudique adversários e não o próprio bot
+        if (s.phase === 'robber') {
+          let bestHex = null;
+          let bestScore = -999;
+          s.board.hexes.forEach(h => {
+            if (h.id === s.board.robberHexId) return;
+            let score = 0;
+            h.vertexIds.forEach(vid => {
+              const v = s.board.vertices[vid];
+              if (!v.owner) return;
+              const mult = v.building === 'city' ? 2 : 1;
+              if (v.owner === bot.id) score -= 12 * mult;
+              else score += (PIPS[h.number] || 1) * 2.5 * mult;
+            });
+            if (score > bestScore) { bestScore = score; bestHex = h.id; }
+          });
+          this.hostProcessAction(bot.id, { kind: 'MOVE_ROBBER', hexId: bestHex ?? 0 });
+          return;
+        }
+
+        // Roubar de quem tiver mais pontos
+        if (s.phase === 'steal') {
+          const sorted = [...s.stealCandidates].sort((a, b) => {
+            const pa = s.players.find(p => p.id === a);
+            const pb = s.players.find(p => p.id === b);
+            return calculateVP(s, pb, false) - calculateVP(s, pa, false);
+          });
+          this.hostProcessAction(bot.id, { kind: 'STEAL_FROM', targetId: sorted[0] });
+          return;
+        }
+
+        // Estradas Grátis
+        if (s.phase === 'roadBuilding') {
+          const valid = getValidRoadEdges(s.board, bot.id, null);
+          if (valid.length > 0) {
+            this.hostProcessAction(bot.id, { kind: 'PLACE_ROAD', edgeId: valid[Math.floor(Math.random() * valid.length)] });
+          }
+          return;
+        }
+
+        // Fase Principal: construir, comprar dev, trocar com banco ou passar
+        if (s.phase === 'main') {
+          const counts = countBuildings(s.board, bot.id);
+
+          // 1) Cidade
+          if (counts.cities < 4 && canAfford(bot.resources, COSTS.city)) {
+            const cValid = getValidCityVertices(s.board, bot.id);
+            if (cValid.length > 0) {
+              this.hostProcessAction(bot.id, { kind: 'PLACE_CITY', vertexId: cValid[0] });
+              return;
+            }
+          }
+
+          // 2) Vila
+          if (counts.settlements < 5 && canAfford(bot.resources, COSTS.settlement)) {
+            const sValid = getValidSettlementVertices(s.board, bot.id, false);
+            if (sValid.length > 0) {
+              this.hostProcessAction(bot.id, { kind: 'PLACE_SETTLEMENT', vertexId: sValid[0] });
+              return;
+            }
+          }
+
+          // 3) Estrada (se precisar expandir ou buscar Maior Estrada)
+          if (counts.roads < 15 && canAfford(bot.resources, COSTS.road)) {
+            const rValid = getValidRoadEdges(s.board, bot.id, null);
+            const sValid = getValidSettlementVertices(s.board, bot.id, false);
+            if (rValid.length > 0 && (sValid.length === 0 || counts.roads < 6)) {
+              this.hostProcessAction(bot.id, { kind: 'PLACE_ROAD', edgeId: rValid[Math.floor(Math.random() * rValid.length)] });
+              return;
+            }
+          }
+
+          // 4) Carta de Desenvolvimento
+          if (s.devDeck.length > 0 && canAfford(bot.resources, COSTS.dev)) {
+            this.hostProcessAction(bot.id, { kind: 'BUY_DEV' });
+            return;
+          }
+
+          // 5) Usar carta de desenvolvimento jogável
+          if (!s.playedDevThisTurn) {
+            const usable = bot.devCards.find(c => c.type !== 'vp' && c.boughtTurn < s.turnNumber);
+            if (usable) {
+              if (usable.type === 'yearOfPlenty') {
+                this.hostProcessAction(bot.id, { kind: 'PLAY_DEV', cardId: usable.id, res1: 'wheat', res2: 'ore' });
+                return;
+              }
+              if (usable.type === 'monopoly') {
+                const pick = RESOURCES[Math.floor(Math.random() * RESOURCES.length)];
+                this.hostProcessAction(bot.id, { kind: 'PLAY_DEV', cardId: usable.id, res1: pick });
+                return;
+              }
+              this.hostProcessAction(bot.id, { kind: 'PLAY_DEV', cardId: usable.id });
+              return;
+            }
+          }
+
+          // 6) Troca com Banco se acumular excesso de um recurso
+          const rates = getPlayerTradeRates(s.board, bot.id);
+          const surplus = RESOURCES.find(r => bot.resources[r] >= rates[r] + 1);
+          if (surplus) {
+            const scarce = [...RESOURCES].sort((a, b) => bot.resources[a] - bot.resources[b])[0];
+            if (scarce !== surplus) {
+              this.hostProcessAction(bot.id, { kind: 'BANK_TRADE', giveRes: surplus, wantRes: scarce });
+              return;
+            }
+          }
+
+          // 7) Passar turno
+          this.hostProcessAction(bot.id, { kind: 'END_TURN' });
+        }
+      },
+
+      /* -----------------------------------------------------------------------
+         RECEBIMENTO NO CLIENTE
+         ----------------------------------------------------------------------- */
+      clientHandleMessage(msg) {
+        if (!msg) return;
+        if (msg.type === 'ERROR') {
+          showToast(msg.message, 'error');
+          haptic([30, 30, 30]);
+          return;
+        }
+        if (msg.type === 'REACTION') {
+          spawnReaction(msg.emoji, msg.nickname);
+          return;
+        }
+        if (msg.type === 'STATE' && msg.state) {
+          const prev = this.clientState;
+          this.clientState = msg.state;
+          onStateUpdated(prev, msg.state);
+        }
+      }
+    };
+
+    /* =========================================================================
+       6. ESTADO DE UI, ZOOM/PAN E RENDERIZAÇÃO DO TABULEIRO SVG
+       ========================================================================= */
+    const UI = {
+      buildMode: null, // null | 'road' | 'settlement' | 'city'
+      modalKind: null,
+      discardSelection: emptyResources(),
+      tradeGive: emptyResources(),
+      tradeWant: emptyResources(),
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      lastRenderedDiceSeq: -1
+    };
+
+    function showScreen(name) {
+      ['home', 'lobby', 'game', 'gameover'].forEach(sc => {
+        document.getElementById(`screen-${sc}`).classList.toggle('hidden', sc !== name);
+      });
+    }
+
+    function showToast(text, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const styles = {
+        info:  'bg-amber-950/95 border-amber-400/70 text-amber-100',
+        ok:    'bg-emerald-900/95 border-emerald-400 text-emerald-50',
+        warn:  'bg-amber-700/95 border-amber-200 text-amber-50',
+        error: 'bg-red-900/95 border-red-400 text-red-50'
+      };
+      div.className = `px-3.5 py-2 rounded-xl border text-xs font-bold shadow-xl transition-opacity duration-300 ${styles[type] || styles.info}`;
+      div.textContent = text;
+      container.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; }, 2400);
+      setTimeout(() => { div.remove(); }, 2800);
+    }
+
+    function spawnReaction(emoji, nickname) {
+      const layer = document.getElementById('reactions-layer');
+      const el = document.createElement('div');
+      const leftPct = 14 + Math.random() * 72;
+      el.className = 'floating-reaction absolute bottom-24 flex flex-col items-center';
+      el.style.left = `${leftPct}%`;
+      el.innerHTML = `
+        <span class="text-4xl drop-shadow-lg">${escapeHtml(emoji)}</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/70 text-amber-200 mt-0.5">${escapeHtml(nickname)}</span>
+      `;
+      layer.appendChild(el);
+      SoundFX.click();
+      setTimeout(() => el.remove(), 2300);
+    }
+
+    function openModal(title, htmlContent, kind = 'generic', dismissible = true) {
+      UI.modalKind = kind;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = htmlContent;
+      document.getElementById('modal-close').classList.toggle('hidden', !dismissible);
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+      document.getElementById('modal-backdrop').dataset.dismissible = dismissible ? '1' : '0';
+    }
+
+    function closeModal() {
+      UI.modalKind = null;
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    function applyBoardTransform() {
+      const vp = document.getElementById('board-viewport');
+      if (vp) {
+        vp.setAttribute('transform', `translate(${UI.panX}, ${UI.panY}) scale(${UI.zoom})`);
+      }
+    }
+
+    function onStateUpdated(prev, state) {
+      if (state.status === 'lobby') {
+        UI.buildMode = null;
+        showScreen('lobby');
+        renderLobby(state);
+        return;
+      }
+
+      if (state.status === 'gameover') {
+        UI.buildMode = null;
+        closeModal();
+        showScreen('gameover');
+        renderGameOver(state);
+        if (!prev || prev.status !== 'gameover') {
+          SoundFX.win();
+          haptic([60, 40, 120]);
+        }
+        return;
+      }
+
+      showScreen('game');
+
+      const active = state.players[state.currentPlayerIndex];
+      const isMyTurn = active && active.id === Net.myId;
+      const wasMyTurn = prev && prev.players[prev.currentPlayerIndex]?.id === Net.myId;
+
+      // Efeitos sonoros e táteis em transições importantes
+      if (prev && state.diceSeq !== prev.diceSeq) {
+        SoundFX.dice();
+        triggerDiceAnimation();
+        if (state.lastRoll === 7) {
+          setTimeout(() => SoundFX.robber(), 320);
+          haptic([40, 40, 80]);
+        }
+      } else if (isMyTurn && (!wasMyTurn || (prev && prev.phase !== state.phase && state.phase === 'roll'))) {
+        SoundFX.turn();
+        haptic(25);
+      }
+
+      // Se mudou de fase, sai do modo de construção manual
+      if (!isMyTurn || state.phase !== 'main') {
+        UI.buildMode = null;
+      }
+
+      renderGameHUD(state);
+      renderBoardSVG(state);
+      renderTradeBanner(state);
+
+      // Modal obrigatório de descarte (quando rolar 7 e tiver > 7 cartas)
+      if (state.phase === 'discard' && state.pendingDiscards[Net.myId]) {
+        if (UI.modalKind !== 'discard') {
+          UI.discardSelection = emptyResources();
+          openDiscardModal(state);
+        }
+      } else if (UI.modalKind === 'discard') {
+        closeModal();
+      }
+
+      // Modal obrigatório de escolha de vítima para roubar
+      if (state.phase === 'steal' && isMyTurn) {
+        if (UI.modalKind !== 'steal') {
+          openStealModal(state);
+        }
+      } else if (UI.modalKind === 'steal') {
+        closeModal();
+      }
+    }
+
+    function triggerDiceAnimation() {
+      const d1 = document.getElementById('die-1');
+      const d2 = document.getElementById('die-2');
+      [d1, d2].forEach(el => {
+        el.classList.remove('dice-rolling');
+        void el.offsetWidth;
+        el.classList.add('dice-rolling');
+      });
+    }
+
+    /* =========================================================================
+       7. RENDERIZAÇÃO DAS TELAS (LOBBY, HUD, TABULEIRO SVG, GAMEOVER)
+       ========================================================================= */
+    function renderLobby(state) {
+      const isHost = state.hostId === Net.myId;
+      document.getElementById('lobby-room-code').textContent = state.roomCode;
+      document.getElementById('lobby-mode-pill').textContent = state.mode === 'local' ? 'LOCAL' : 'P2P ONLINE';
+      document.getElementById('lobby-player-count').textContent = state.players.length;
+
+      document.getElementById('btn-add-bot').classList.toggle('hidden', !isHost || state.players.length >= 4);
+      document.getElementById('btn-start-game').classList.toggle('hidden', !isHost);
+      document.getElementById('lobby-wait-msg').classList.toggle('hidden', isHost);
+
+      const mapSel = document.getElementById('setting-map');
+      const vpSel = document.getElementById('setting-vp');
+      mapSel.value = state.settings.mapMode;
+      vpSel.value = String(state.settings.targetVP);
+      mapSel.disabled = !isHost;
+      vpSel.disabled = !isHost;
+
+      const list = document.getElementById('lobby-players-list');
+      list.innerHTML = state.players.map((p, idx) => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-950/70 border border-amber-500/35">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-4 h-4 rounded-full border border-white/60 shrink-0" style="background:${p.color.hex}"></span>
+            <span class="text-xl">${escapeHtml(p.avatar)}</span>
+            <div class="truncate">
+              <div class="text-sm font-bold text-amber-100 truncate">
+                ${escapeHtml(p.nickname)}
+                ${p.id === state.hostId ? '<span class="text-[10px] ml-1 px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-200">HOST</span>' : ''}
+                ${p.id === Net.myId ? '<span class="text-[10px] ml-1 text-emerald-300">(Você)</span>' : ''}
+              </div>
+              <div class="text-[10px] text-amber-300/75">${p.isBot ? 'Inteligência Artificial' : (p.connected ? '● Conectado' : '○ Reconectando...')}</div>
+            </div>
+          </div>
+          ${isHost && p.id !== state.hostId ? `
+            <button data-remove-id="${p.id}" class="btn-remove-player px-2.5 py-1 rounded-lg bg-red-900/70 border border-red-400/40 text-red-100 text-[11px] font-bold">Remover</button>
+          ` : ''}
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.btn-remove-player').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.click();
+          Net.sendAction({ kind: 'REMOVE_PLAYER', targetId: btn.dataset.removeId });
+        });
+      });
+    }
+
+    function renderGameHUD(state) {
+      const active = state.players[state.currentPlayerIndex];
+      const me = state.players.find(p => p.id === Net.myId);
+      const isMyTurn = active && active.id === Net.myId;
+
+      // 1) Cards de Jogadores no Topo
+      const hudPlayers = document.getElementById('hud-players');
+      hudPlayers.style.gridTemplateColumns = `repeat(${state.players.length}, minmax(0, 1fr))`;
+      hudPlayers.innerHTML = state.players.map((p, idx) => {
+        const isTurn = idx === state.currentPlayerIndex;
+        const vpDisplay = p.id === Net.myId && p.totalVP !== null ? p.totalVP : p.publicVP;
+        const hasRoad = state.longestRoadHolder === p.id;
+        const hasArmy = state.largestArmyHolder === p.id;
+        return `
+          <div class="rounded-lg px-1.5 py-1 bg-amber-950/85 border ${isTurn ? 'border-amber-300 active-turn-glow' : 'border-amber-700/50'} flex flex-col justify-between min-w-0">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/60" style="background:${p.color.hex}"></span>
+                <span class="text-[11px] font-bold text-amber-100 truncate">${escapeHtml(p.nickname)}</span>
+              </div>
+              <span class="brass-badge text-[10px] font-extrabold px-1.5 rounded-full shrink-0">${vpDisplay}★</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-amber-200/80 mt-0.5">
+              <span>🃏${p.resourceCount} 📜${p.devCardCount}</span>
+              <span class="flex items-center gap-0.5">
+                ${hasRoad ? getBrassMedallionSVG('road') : ''}
+                ${hasArmy ? getBrassMedallionSVG('army') : ''}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2) Banner de Status e Dados
+      document.getElementById('turn-banner').textContent = state.statusMessage;
+      document.getElementById('die-1').innerHTML = renderDieSVG(state.dice[0]);
+      document.getElementById('die-2').innerHTML = renderDieSVG(state.dice[1]);
+
+      // 3) Dica flutuante no tabuleiro
+      const hintBar = document.getElementById('action-hint-bar');
+      const hintText = document.getElementById('action-hint-text');
+      const cancelBtn = document.getElementById('btn-cancel-mode');
+      let hint = null;
+      let canCancel = false;
+
+      if (isMyTurn) {
+        if (state.phase === 'setup_settlement') hint = `🏡 Toque em um ponto dourado para fundar sua ${state.setupRound}ª Vila`;
+        else if (state.phase === 'setup_road') hint = '🛣️ Toque em uma aresta adjacente para construir sua Estrada';
+        else if (state.phase === 'robber') hint = '😈 Toque em outro terreno para mover o Ladrão';
+        else if (state.phase === 'roadBuilding') hint = `🛣️ Estradas Grátis: toque em ${state.roadBuildingLeft} aresta(s)`;
+        else if (UI.buildMode === 'road') { hint = '🛣️ Escolha a aresta da nova Estrada'; canCancel = true; }
+        else if (UI.buildMode === 'settlement') { hint = '🏡 Escolha o vértice da nova Vila'; canCancel = true; }
+        else if (UI.buildMode === 'city') { hint = '🏰 Toque em uma Vila sua para evoluir'; canCancel = true; }
+      }
+
+      if (hint) {
+        hintText.textContent = hint;
+        cancelBtn.classList.toggle('hidden', !canCancel);
+        hintBar.classList.remove('hidden');
+      } else {
+        hintBar.classList.add('hidden');
+      }
+
+      // 4) Recursos do Jogador (Cartas Colecionáveis SVG + Total)
+      const resHud = document.getElementById('hud-resources');
+      const myRes = (me && me.resources) ? me.resources : emptyResources();
+      const totalCards = sumResources(myRes);
+
+      resHud.innerHTML = RESOURCES.map(r => {
+        const count = myRes[r] || 0;
+        return `
+          <div class="collector-card flex flex-col items-center pb-0.5 ${count === 0 ? 'opacity-65' : ''}">
+            ${getResourceCardSVG(r)}
+            <div class="w-full flex items-center justify-between px-1.5 pt-0.5">
+              <span class="text-[9px] font-bold text-amber-950 uppercase tracking-tighter">${RES_META[r].name.slice(0,3)}</span>
+              <span class="text-xs font-extrabold text-amber-950">${count}</span>
+            </div>
+          </div>
+        `;
+      }).join('') + `
+        <div class="rounded-[10px] bg-amber-950/90 border border-amber-500/50 flex flex-col items-center justify-center px-1 py-0.5 shadow-inner">
+          <span class="text-[9px] uppercase font-bold text-amber-300/80">Mão</span>
+          <span class="text-base font-extrabold ${totalCards > 7 ? 'text-red-400' : 'text-amber-100'}">${totalCards}</span>
+          <span class="text-[9px] text-amber-300/75">📜${me ? me.devCardCount : 0}</span>
+        </div>
+      `;
+
+      // 5) Botões de Ação
+      const canRoll  = isMyTurn && state.phase === 'roll';
+      const canMain  = isMyTurn && state.phase === 'main';
+      const canDev   = isMyTurn && (state.phase === 'main' || state.phase === 'roll');
+
+      document.getElementById('act-roll').disabled  = !canRoll;
+      document.getElementById('act-build').disabled = !canMain;
+      document.getElementById('act-trade').disabled = !canMain;
+      document.getElementById('act-dev').disabled   = !canDev;
+      document.getElementById('act-end').disabled   = !canMain;
+    }
+
+    function renderTradeBanner(state) {
+      const banner = document.getElementById('trade-banner');
+      const offer = state.tradeOffer;
+      if (!offer || offer.fromId === Net.myId || offer.declinedBy.includes(Net.myId)) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const fmt = (obj) => RESOURCES.filter(r => (obj[r] || 0) > 0).map(r => `${obj[r]}${RES_META[r].icon}`).join(' ');
+      document.getElementById('trade-banner-text').innerHTML =
+        `⚖️ <strong>${escapeHtml(offer.fromName)}</strong> oferece <strong>${fmt(offer.give)}</strong> por <strong>${fmt(offer.want)}</strong>`;
+      banner.classList.remove('hidden');
+    }
+
+    function renderBoardSVG(state) {
+      const board = state.board;
+      if (!board) return;
+
+      const active = state.players[state.currentPlayerIndex];
+      const isMyTurn = active && active.id === Net.myId;
+      const playerMap = new Map(state.players.map(p => [p.id, p]));
+
+      // 1) Moldura de Madeira Esculpida + Mar Mediterrâneo + Rosa dos Ventos
+      const outerPts = hexCorners(0, 0, 294).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const midPts   = hexCorners(0, 0, 276).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const seaPts   = hexCorners(0, 0, 266).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const rivets   = hexCorners(0, 0, 285).map(p => `
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.8" fill="url(#brass-grad)" stroke="#3b1908" stroke-width="1"/>
+        <circle cx="${(p.x-1).toFixed(1)}" cy="${(p.y-1).toFixed(1)}" r="1.4" fill="#fef9c3" opacity="0.7"/>
+      `).join('');
+
+      document.getElementById('layer-coast').innerHTML = `
+        <g filter="url(#board-drop)">
+          <polygon points="${outerPts}" fill="url(#frame-wood)" stroke="#230b02" stroke-width="4"/>
+          <polygon points="${midPts}" fill="none" stroke="url(#brass-grad)" stroke-width="2.5" opacity="0.85"/>
+          <polygon points="${seaPts}" fill="url(#sea-depth)" stroke="#052333" stroke-width="2"/>
+          <polygon points="${seaPts}" fill="url(#ocean-waves)"/>
+          ${rivets}
+        </g>
+        <!-- Rosa dos Ventos náutica no canto inferior esquerdo do mar -->
+        <g transform="translate(-205, 195) scale(0.75)" opacity="0.48">
+          <circle cx="0" cy="0" r="24" fill="none" stroke="#fde68a" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <polygon points="0,-28 5,-5 0,-9 -5,-5" fill="#fde68a"/>
+          <polygon points="0,28 5,5 0,9 -5,5" fill="#94a3b8"/>
+          <polygon points="28,0 5,5 9,0 5,-5" fill="#cbd5e1"/>
+          <polygon points="-28,0 -5,5 -9,0 -5,-5" fill="#cbd5e1"/>
+          <circle cx="0" cy="0" r="3.5" fill="#fde68a"/>
+          <text x="0" y="-32" text-anchor="middle" font-size="10" font-family="Cinzel, serif" font-weight="700" fill="#fde68a">N</text>
+        </g>
+      `;
+
+      // 2) Hexágonos de Terreno + Arte Multicamadas + Fichas de Marfim
+      document.getElementById('layer-hexes').innerHTML = board.hexes.map(h => {
+        const pts = hexCorners(h.x, h.y, HEX_SIZE - 1).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const innerPts = hexCorners(h.x, h.y, HEX_SIZE - 4.5).map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+        const isHot = h.number === 6 || h.number === 8;
+        const isRolled = state.lastRoll && h.number === state.lastRoll && h.id !== board.robberHexId;
+        const pipCount = h.number ? (PIPS[h.number] || 0) : 0;
+        const pipsDots = Array.from({ length: pipCount }, (_, i) => {
+          const offset = (i - (pipCount - 1) / 2) * 4.2;
+          return `<circle cx="${h.x + offset}" cy="${h.y + 19.5}" r="1.45" fill="${isHot ? '#b91c1c' : '#451a03'}"/>`;
+        }).join('');
+
+        return `
+          <g>
+            <polygon points="${pts}" fill="url(#grad-${h.terrain})" stroke="#e7d0a3" stroke-width="2.4"/>
+            <polygon points="${innerPts}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+            ${isRolled ? `<polygon points="${innerPts}" fill="rgba(254,240,138,0.24)" stroke="#fde047" stroke-width="2.6"/>` : ''}
+            ${getHexArtworkSVG(h.terrain, h.x, h.y)}
+            ${h.number ? `
+              <g filter="url(#chit-shadow)">
+                <circle cx="${h.x}" cy="${h.y + 12}" r="14.5" fill="url(#ivory-chit)" stroke="${isRolled ? '#f59e0b' : '#854d0e'}" stroke-width="${isRolled ? '2.4' : '1.6'}"/>
+                <circle cx="${h.x}" cy="${h.y + 12}" r="11.8" fill="none" stroke="rgba(133,77,14,0.3)" stroke-width="0.8"/>
+                <text x="${h.x}" y="${h.y + 15.5}" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="13.5" font-weight="800" fill="${isHot ? '#b91c1c' : '#291002'}">${h.number}</text>
+                ${pipsDots}
+              </g>
+            ` : ''}
+          </g>
+        `;
+      }).join('');
+
+      // 3) Portos com Píeres de Madeira e Navios Mercantes
+      document.getElementById('layer-ports').innerHTML = board.ports.map(port => {
+        const v1 = board.vertices[port.v1];
+        const v2 = board.vertices[port.v2];
+        const label = port.type === 'any' ? '3:1' : '2:1';
+        const icon  = port.type === 'any' ? '⚓' : RES_META[port.type].icon;
+        const badgeColor = port.type === 'any' ? '#92400e' : RES_META[port.type].color;
+        return `
+          <g>
+            <line x1="${port.x}" y1="${port.y}" x2="${v1.x}" y2="${v1.y}" stroke="#78350f" stroke-width="4.2" stroke-linecap="round"/>
+            <line x1="${port.x}" y1="${port.y}" x2="${v1.x}" y2="${v1.y}" stroke="#d97706" stroke-width="1.6" stroke-dasharray="3 3"/>
+            <line x1="${port.x}" y1="${port.y}" x2="${v2.x}" y2="${v2.y}" stroke="#78350f" stroke-width="4.2" stroke-linecap="round"/>
+            <line x1="${port.x}" y1="${port.y}" x2="${v2.x}" y2="${v2.y}" stroke="#d97706" stroke-width="1.6" stroke-dasharray="3 3"/>
+            <g transform="translate(${port.x}, ${port.y})" filter="url(#chit-shadow)">
+              <circle cx="0" cy="0" r="15.5" fill="url(#ivory-chit)" stroke="${badgeColor}" stroke-width="2.2"/>
+              <path d="M-9,5 Q0,11 9,5 L6,9 L-6,9 Z" fill="#78350f" opacity="0.85"/>
+              <text x="0" y="-1.5" text-anchor="middle" font-size="11">${icon}</text>
+              <text x="0" y="9.5" text-anchor="middle" font-size="7.8" font-weight="900" fill="#291002">${label}</text>
+            </g>
+          </g>
+        `;
+      }).join('');
+
+      // 4) Estradas Esculpidas em Madeira
+      document.getElementById('layer-edges').innerHTML = board.edges
+        .filter(e => e.owner !== null)
+        .map(e => {
+          const v1 = board.vertices[e.v1];
+          const v2 = board.vertices[e.v2];
+          const p = playerMap.get(e.owner);
+          if (!p) return '';
+          return `
+            <g filter="url(#piece-shadow)">
+              <line x1="${v1.x}" y1="${v1.y}" x2="${v2.x}" y2="${v2.y}" stroke="${p.color.stroke}" stroke-width="8.5" stroke-linecap="round"/>
+              <line x1="${v1.x}" y1="${v1.y}" x2="${v2.x}" y2="${v2.y}" stroke="${p.color.hex}" stroke-width="5.2" stroke-linecap="round"/>
+              <line x1="${v1.x}" y1="${v1.y}" x2="${v2.x}" y2="${v2.y}" stroke="rgba(255,255,255,0.42)" stroke-width="1.4" stroke-linecap="round"/>
+            </g>
+          `;
+        }).join('');
+
+      // 5) Vilas e Cidades 3D Esculpidas
+      document.getElementById('layer-vertices').innerHTML = board.vertices
+        .filter(v => v.owner !== null)
+        .map(v => {
+          const p = playerMap.get(v.owner);
+          if (!p) return '';
+          if (v.building === 'city') {
+            return `
+              <g transform="translate(${v.x}, ${v.y})" filter="url(#piece-shadow)">
+                <!-- Base e corpo da Cidade Fortificada -->
+                <polygon points="-11,7 -11,-3 -4,-3 -4,-10 3,-15 10,-10 10,7" fill="${p.color.hex}" stroke="${p.color.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+                <polygon points="3,-15 10,-10 10,7 3,7" fill="rgba(0,0,0,0.22)"/>
+                <polygon points="-11,-3 -7,-8 -3,-3" fill="${p.color.hex}" stroke="${p.color.stroke}" stroke-width="1.2"/>
+                <rect x="-8" y="0" width="3" height="4" rx="0.5" fill="${p.color.stroke}" opacity="0.7"/>
+                <rect x="3" y="-6" width="3" height="4" rx="0.5" fill="#fef08a" opacity="0.85"/>
+                <circle cx="3" cy="-16.5" r="1.6" fill="#fde047"/>
+              </g>
+            `;
+          }
+          // Vila esculpida (casinha clássica 3D)
+          return `
+            <g transform="translate(${v.x}, ${v.y})" filter="url(#piece-shadow)">
+              <polygon points="-8.5,6.5 -8.5,-1.5 0,-9.5 8.5,-1.5 8.5,6.5" fill="${p.color.hex}" stroke="${p.color.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+              <polygon points="0,-9.5 8.5,-1.5 8.5,6.5 0,6.5" fill="rgba(0,0,0,0.18)"/>
+              <line x1="-6.5" y1="-1" x2="0" y2="-7.2" stroke="rgba(255,255,255,0.55)" stroke-width="1.3" stroke-linecap="round"/>
+              <rect x="-2" y="1" width="4" height="5" rx="0.6" fill="${p.color.stroke}" opacity="0.65"/>
+            </g>
+          `;
+        }).join('');
+
+      // 6) Ladrão em Obsidiana com Aura
+      const rHex = board.hexes[board.robberHexId];
+      document.getElementById('layer-robber').innerHTML = rHex ? `
+        <g transform="translate(${rHex.x + 17}, ${rHex.y - 4})" filter="url(#piece-shadow)">
+          <circle cx="0" cy="4" r="15" fill="rgba(185,28,28,0.28)" class="robber-aura"/>
+          <ellipse cx="0" cy="14" rx="9" ry="4" fill="#09090b" stroke="#991b1b" stroke-width="1.2"/>
+          <path d="M-7.5,12 C-7,0 -4.5,-6 0,-6 C4.5,-6 7,0 7.5,12 Z" fill="#18181b" stroke="#71717a" stroke-width="1.2"/>
+          <circle cx="0" cy="-10" r="5.8" fill="#18181b" stroke="#71717a" stroke-width="1.2"/>
+          <circle cx="-1.8" cy="-11.2" r="1.4" fill="rgba(255,255,255,0.35)"/>
+        </g>
+      ` : '';
+
+      // 7) Alvos Interativos Clicáveis
+      const targetsLayer = document.getElementById('layer-targets');
+      let targetsHTML = '';
+
+      if (isMyTurn) {
+        if (state.phase === 'setup_settlement' || (state.phase === 'main' && UI.buildMode === 'settlement')) {
+          const valid = getValidSettlementVertices(board, Net.myId, state.phase === 'setup_settlement');
+          targetsHTML = valid.map(vid => {
+            const v = board.vertices[vid];
+            return `
+              <g class="svg-target" data-target-type="settlement" data-id="${vid}">
+                <circle cx="${v.x}" cy="${v.y}" r="14" fill="rgba(251,191,36,0.26)"/>
+                <circle cx="${v.x}" cy="${v.y}" r="8.5" fill="#fbbf24" stroke="#451a03" stroke-width="2"/>
+              </g>
+            `;
+          }).join('');
+        } else if (state.phase === 'setup_road' || state.phase === 'roadBuilding' || (state.phase === 'main' && UI.buildMode === 'road')) {
+          const valid = getValidRoadEdges(board, Net.myId, state.phase === 'setup_road' ? state.setupLastVertex : null);
+          targetsHTML = valid.map(eid => {
+            const e = board.edges[eid];
+            const v1 = board.vertices[e.v1];
+            const v2 = board.vertices[e.v2];
+            const mx = (v1.x + v2.x) / 2;
+            const my = (v1.y + v2.y) / 2;
+            return `
+              <g class="svg-target" data-target-type="road" data-id="${eid}">
+                <line x1="${v1.x}" y1="${v1.y}" x2="${v2.x}" y2="${v2.y}" stroke="#fde047" stroke-width="11" stroke-linecap="round" opacity="0.45"/>
+                <circle cx="${mx}" cy="${my}" r="7.5" fill="#fbbf24" stroke="#451a03" stroke-width="2"/>
+              </g>
+            `;
+          }).join('');
+        } else if (state.phase === 'main' && UI.buildMode === 'city') {
+          const valid = getValidCityVertices(board, Net.myId);
+          targetsHTML = valid.map(vid => {
+            const v = board.vertices[vid];
+            return `
+              <g class="svg-target" data-target-type="city" data-id="${vid}">
+                <circle cx="${v.x}" cy="${v.y}" r="15" fill="rgba(16,185,129,0.35)" stroke="#6ee7b7" stroke-width="2.5"/>
+              </g>
+            `;
+          }).join('');
+        } else if (state.phase === 'robber') {
+          targetsHTML = board.hexes
+            .filter(h => h.id !== board.robberHexId)
+            .map(h => `
+              <g class="svg-target" data-target-type="robber" data-id="${h.id}">
+                <circle cx="${h.x}" cy="${h.y}" r="22" fill="rgba(220,38,38,0.28)" stroke="#fca5a5" stroke-width="2.4"/>
+                <text x="${h.x}" y="${h.y + 5}" text-anchor="middle" font-size="16">😈</text>
+              </g>
+            `).join('');
+        }
+      }
+
+      targetsLayer.innerHTML = targetsHTML;
+      targetsLayer.querySelectorAll('.svg-target').forEach(el => {
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const t = el.dataset.targetType;
+          const id = Number(el.dataset.id);
+          SoundFX.build();
+          haptic(20);
+          if (t === 'settlement') {
+            UI.buildMode = null;
+            Net.sendAction({ kind: 'PLACE_SETTLEMENT', vertexId: id });
+          } else if (t === 'road') {
+            UI.buildMode = null;
+            Net.sendAction({ kind: 'PLACE_ROAD', edgeId: id });
+          } else if (t === 'city') {
+            UI.buildMode = null;
+            Net.sendAction({ kind: 'PLACE_CITY', vertexId: id });
+          } else if (t === 'robber') {
+            Net.sendAction({ kind: 'MOVE_ROBBER', hexId: id });
+          }
+        });
+      });
+    }
+
+    function renderGameOver(state) {
+      const winner = state.players.find(p => p.id === state.winnerId) || state.players[0];
+      document.getElementById('winner-subtitle').textContent =
+        `${winner.avatar} ${winner.nickname} dominou a ilha de CATAN!`;
+
+      const sorted = [...state.players].sort((a, b) => (b.totalVP || 0) - (a.totalVP || 0));
+      const medals = ['🥇', '🥈', '🥉', '4º'];
+
+      document.getElementById('gameover-standings').innerHTML = sorted.map((p, idx) => `
+        <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-amber-950/75 border ${idx === 0 ? 'border-amber-300 active-turn-glow' : 'border-amber-600/40'}">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">${medals[idx]}</span>
+            <span class="w-3.5 h-3.5 rounded-full border border-white/60" style="background:${p.color.hex}"></span>
+            <div>
+              <div class="font-bold text-sm text-amber-100">${escapeHtml(p.avatar)} ${escapeHtml(p.nickname)}</div>
+              <div class="text-[11px] text-amber-200/75">
+                ⚔️ ${p.knightsPlayed} Cavaleiros • 🛣️ ${p.longestRoadLen} Estrada Máx.
+              </div>
+            </div>
+          </div>
+          <div class="brass-badge px-2.5 py-1 rounded-full font-extrabold text-sm">${p.totalVP} ★</div>
+        </div>
+      `).join('');
+
+      const isHost = state.hostId === Net.myId;
+      document.getElementById('btn-play-again').classList.toggle('hidden', !isHost);
+    }
+
+    /* =========================================================================
+       8. MODAIS INTERATIVOS (CONSTRUIR, TROCAR, DESENV., DESCARTE, ROUBO, REGRAS)
+       ========================================================================= */
+    function openBuildModal() {
+      const state = Net.clientState;
+      if (!state) return;
+      const me = state.players.find(p => p.id === Net.myId);
+      if (!me || !me.resources) return;
+      const counts = countBuildings(state.board, Net.myId);
+
+      const items = [
+        {
+          id: 'road', title: 'Estrada', icon: '🛣️', cost: '1🌲 + 1🧱',
+          ok: counts.roads < 15 && canAfford(me.resources, COSTS.road) && getValidRoadEdges(state.board, Net.myId, null).length > 0,
+          left: `${15 - counts.roads} restantes`
+        },
+        {
+          id: 'settlement', title: 'Vila (+1 ★)', icon: '🏡', cost: '1🌲 1🧱 1🐑 1🌾',
+          ok: counts.settlements < 5 && canAfford(me.resources, COSTS.settlement) && getValidSettlementVertices(state.board, Net.myId, false).length > 0,
+          left: `${5 - counts.settlements} restantes`
+        },
+        {
+          id: 'city', title: 'Cidade (+2 ★)', icon: '🏰', cost: '2🌾 + 3⛰️',
+          ok: counts.cities < 4 && canAfford(me.resources, COSTS.city) && getValidCityVertices(state.board, Net.myId).length > 0,
+          left: `${4 - counts.cities} restantes`
+        },
+        {
+          id: 'dev', title: 'Carta de Desenvolvimento', icon: '📜', cost: '1🐑 + 1🌾 + 1⛰️',
+          ok: state.devDeckCount > 0 && canAfford(me.resources, COSTS.dev),
+          left: `${state.devDeckCount} no baralho`
+        }
+      ];
+
+      const html = items.map(it => `
+        <button data-build="${it.id}" ${it.ok ? '' : 'disabled'}
+          class="w-full p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 transition ${it.ok ? 'bg-amber-50 border-amber-700/50 active:scale-[0.98]' : 'bg-amber-950/10 border-amber-900/20 opacity-50'}">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${it.icon}</span>
+            <div>
+              <div class="font-extrabold text-amber-950">${it.title}</div>
+              <div class="text-xs font-semibold text-amber-800">${it.cost}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-900/15 text-amber-900">${it.left}</span>
+        </button>
+      `).join('');
+
+      openModal('🔨 Construir', html, 'build');
+
+      document.getElementById('modal-body').querySelectorAll('[data-build]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kind = btn.dataset.build;
+          SoundFX.click();
+          closeModal();
+          if (kind === 'dev') {
+            Net.sendAction({ kind: 'BUY_DEV' });
+          } else {
+            UI.buildMode = kind;
+            renderGameHUD(Net.clientState);
+            renderBoardSVG(Net.clientState);
+          }
+        });
+      });
+    }
+
+    function openTradeModal(tab = 'bank') {
+      const state = Net.clientState;
+      if (!state) return;
+      const me = state.players.find(p => p.id === Net.myId);
+      if (!me || !me.resources) return;
+      const rates = getPlayerTradeRates(state.board, Net.myId);
+
+      if (tab === 'bank') {
+        const html = `
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="tab-bank" class="h-10 rounded-xl font-bold text-xs bg-amber-800 text-amber-50">⚓ Banco / Portos</button>
+            <button id="tab-players" class="h-10 rounded-xl font-bold text-xs bg-amber-900/15 text-amber-950">🤝 Jogadores</button>
+          </div>
+          <p class="text-xs text-amber-900/80">Suas taxas incluem os portos onde você possui Vila ou Cidade.</p>
+          <div class="flex flex-col gap-2">
+            <label class="text-xs font-extrabold uppercase text-amber-950">1. Dar ao Banco:</label>
+            <div class="grid grid-cols-5 gap-1">
+              ${RESOURCES.map(r => {
+                const can = (me.resources[r] || 0) >= rates[r];
+                return `
+                  <button data-bank-give="${r}" ${can ? '' : 'disabled'}
+                    class="bank-give-btn p-1.5 rounded-xl border-2 flex flex-col items-center ${can ? 'bg-white border-amber-700/40' : 'bg-black/5 border-transparent opacity-40'}">
+                    <span class="text-xl">${RES_META[r].icon}</span>
+                    <span class="text-[11px] font-extrabold text-amber-950">${rates[r]}:1</span>
+                    <span class="text-[10px] text-amber-800">(${me.resources[r] || 0})</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <label class="text-xs font-extrabold uppercase text-amber-950 mt-1">2. Receber 1 recurso:</label>
+            <div class="grid grid-cols-5 gap-1">
+              ${RESOURCES.map(r => `
+                <button data-bank-want="${r}" class="bank-want-btn p-1.5 rounded-xl border-2 bg-white border-amber-700/40 flex flex-col items-center">
+                  <span class="text-xl">${RES_META[r].icon}</span>
+                  <span class="text-[10px] font-bold text-amber-950">${RES_META[r].name.slice(0,4)}</span>
+                </button>
+              `).join('')}
+            </div>
+            <button id="btn-confirm-bank-trade" disabled class="btn-emerald w-full rounded-xl font-bold text-sm mt-2">
+              Confirmar Troca Marítima
+            </button>
+          </div>
+        `;
+        openModal('⚖️ Comércio', html, 'trade');
+
+        let selGive = null, selWant = null;
+        const updateBankBtn = () => {
+          document.getElementById('btn-confirm-bank-trade').disabled = !(selGive && selWant && selGive !== selWant);
+        };
+        document.getElementById('tab-players').addEventListener('click', () => {
+          UI.tradeGive = emptyResources();
+          UI.tradeWant = emptyResources();
+          openTradeModal('players');
+        });
+        document.querySelectorAll('.bank-give-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selGive = btn.dataset.bankGive;
+            document.querySelectorAll('.bank-give-btn').forEach(b => b.classList.remove('ring-2', 'ring-amber-600', 'bg-amber-100'));
+            btn.classList.add('ring-2', 'ring-amber-600', 'bg-amber-100');
+            updateBankBtn();
+          });
+        });
+        document.querySelectorAll('.bank-want-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selWant = btn.dataset.bankWant;
+            document.querySelectorAll('.bank-want-btn').forEach(b => b.classList.remove('ring-2', 'ring-emerald-600', 'bg-emerald-100'));
+            btn.classList.add('ring-2', 'ring-emerald-600', 'bg-emerald-100');
+            updateBankBtn();
+          });
+        });
+        document.getElementById('btn-confirm-bank-trade').addEventListener('click', () => {
+          SoundFX.trade();
+          Net.sendAction({ kind: 'BANK_TRADE', giveRes: selGive, wantRes: selWant });
+          closeModal();
+        });
+      } else {
+        const hasOpen = state.tradeOffer && state.tradeOffer.fromId === Net.myId;
+        const html = `
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="tab-bank" class="h-10 rounded-xl font-bold text-xs bg-amber-900/15 text-amber-950">⚓ Banco / Portos</button>
+            <button id="tab-players" class="h-10 rounded-xl font-bold text-xs bg-amber-800 text-amber-50">🤝 Jogadores</button>
+          </div>
+          ${hasOpen ? `
+            <div class="p-3 rounded-xl bg-amber-100 border border-amber-700/40 text-xs font-bold text-amber-950 flex items-center justify-between">
+              <span>Oferta ativa aguardando resposta...</span>
+              <button id="btn-cancel-offer" class="px-2.5 py-1 rounded-lg bg-red-700 text-white">Cancelar</button>
+            </div>
+          ` : `
+            <div class="flex flex-col gap-2">
+              <div class="text-xs font-extrabold uppercase text-amber-950">Você oferece:</div>
+              <div class="grid grid-cols-5 gap-1">
+                ${RESOURCES.map(r => `
+                  <div class="p-1.5 rounded-xl bg-white border border-amber-700/30 flex flex-col items-center gap-1">
+                    <span class="text-lg">${RES_META[r].icon}</span>
+                    <div class="flex items-center gap-1">
+                      <button data-tg-dec="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">-</button>
+                      <span class="text-xs font-extrabold w-4 text-center" id="tg-val-${r}">${UI.tradeGive[r]}</span>
+                      <button data-tg-inc="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">+</button>
+                    </div>
+                    <span class="text-[9px] text-amber-800">Max ${me.resources[r] || 0}</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="text-xs font-extrabold uppercase text-amber-950 mt-1">Você pede:</div>
+              <div class="grid grid-cols-5 gap-1">
+                ${RESOURCES.map(r => `
+                  <div class="p-1.5 rounded-xl bg-white border border-amber-700/30 flex flex-col items-center gap-1">
+                    <span class="text-lg">${RES_META[r].icon}</span>
+                    <div class="flex items-center gap-1">
+                      <button data-tw-dec="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">-</button>
+                      <span class="text-xs font-extrabold w-4 text-center" id="tw-val-${r}">${UI.tradeWant[r]}</span>
+                      <button data-tw-inc="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">+</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <button id="btn-send-offer" class="btn-amber w-full rounded-xl font-extrabold text-sm mt-2">
+                Enviar Proposta aos Jogadores
+              </button>
+            </div>
+          `}
+        `;
+        openModal('⚖️ Comércio entre Jogadores', html, 'trade');
+        document.getElementById('tab-bank').addEventListener('click', () => openTradeModal('bank'));
+
+        const cancelBtn = document.getElementById('btn-cancel-offer');
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', () => {
+            Net.sendAction({ kind: 'CANCEL_TRADE' });
+            closeModal();
+          });
+          return;
+        }
+
+        RESOURCES.forEach(r => {
+          document.querySelector(`[data-tg-inc="${r}"]`).addEventListener('click', () => {
+            if (UI.tradeGive[r] < (me.resources[r] || 0)) {
+              UI.tradeGive[r]++;
+              document.getElementById(`tg-val-${r}`).textContent = UI.tradeGive[r];
+            }
+          });
+          document.querySelector(`[data-tg-dec="${r}"]`).addEventListener('click', () => {
+            if (UI.tradeGive[r] > 0) {
+              UI.tradeGive[r]--;
+              document.getElementById(`tg-val-${r}`).textContent = UI.tradeGive[r];
+            }
+          });
+          document.querySelector(`[data-tw-inc="${r}"]`).addEventListener('click', () => {
+            if (UI.tradeWant[r] < 6) {
+              UI.tradeWant[r]++;
+              document.getElementById(`tw-val-${r}`).textContent = UI.tradeWant[r];
+            }
+          });
+          document.querySelector(`[data-tw-dec="${r}"]`).addEventListener('click', () => {
+            if (UI.tradeWant[r] > 0) {
+              UI.tradeWant[r]--;
+              document.getElementById(`tw-val-${r}`).textContent = UI.tradeWant[r];
+            }
+          });
+        });
+
+        document.getElementById('btn-send-offer').addEventListener('click', () => {
+          SoundFX.trade();
+          Net.sendAction({ kind: 'PROPOSE_TRADE', give: { ...UI.tradeGive }, want: { ...UI.tradeWant } });
+          closeModal();
+        });
+      }
+    }
+
+    function openDevModal() {
+      const state = Net.clientState;
+      if (!state) return;
+      const me = state.players.find(p => p.id === Net.myId);
+      const cards = (me && me.devCards) ? me.devCards : [];
+
+      const html = cards.length === 0
+        ? `<div class="text-center py-6 text-amber-900/75 font-semibold">Você ainda não possui cartas de Desenvolvimento.<br><span class="text-xs">Compre em "Construir" por 1🐑 1🌾 1⛰️.</span></div>`
+        : cards.map(c => {
+            const meta = DEV_META[c.type];
+            const isVP = c.type === 'vp';
+            const justBought = c.boughtTurn === state.turnNumber;
+            const wrongPhase = state.phase === 'roll' && c.type !== 'knight';
+            const playable = !isVP && !justBought && !state.playedDevThisTurn && !wrongPhase;
+            return `
+              <div class="gilded-dev-card rounded-xl p-3 flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${getDevEmblemSVG(c.type)}
+                  <div class="min-w-0">
+                    <div class="font-display font-extrabold text-sm text-amber-950">${meta.name}</div>
+                    <div class="text-[11px] text-amber-900/80 leading-snug">${meta.desc}</div>
+                  </div>
+                </div>
+                ${isVP ? `<span class="brass-badge px-2 py-1 rounded-lg text-[11px] font-extrabold shrink-0">+1 ★</span>` : `
+                  <button data-play-dev="${c.id}" data-dev-type="${c.type}" ${playable ? '' : 'disabled'}
+                    class="px-3 h-9 rounded-lg font-bold text-xs shrink-0 ${playable ? 'bg-emerald-700 text-white shadow' : 'bg-amber-900/15 text-amber-900/50'}">
+                    ${justBought ? 'Próx. turno' : 'Usar'}
+                  </button>
+                `}
+              </div>
+            `;
+          }).join('');
+
+      openModal('📜 Cartas de Desenvolvimento', html, 'dev');
+
+      document.getElementById('modal-body').querySelectorAll('[data-play-dev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cardId = btn.dataset.playDev;
+          const type = btn.dataset.devType;
+          SoundFX.click();
+          if (type === 'yearOfPlenty') {
+            openDevResourcePicker(cardId, 'yearOfPlenty');
+          } else if (type === 'monopoly') {
+            openDevResourcePicker(cardId, 'monopoly');
+          } else {
+            closeModal();
+            Net.sendAction({ kind: 'PLAY_DEV', cardId });
+          }
+        });
+      });
+    }
+
+    function openDevResourcePicker(cardId, type) {
+      const needCount = type === 'yearOfPlenty' ? 2 : 1;
+      const chosen = [];
+
+      const renderPicker = () => {
+        const html = `
+          <p class="text-xs font-semibold text-amber-900">
+            ${type === 'yearOfPlenty' ? 'Escolha 2 recursos do Banco (pode repetir):' : 'Escolha 1 recurso para confiscar de todos os adversários:'}
+          </p>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${RESOURCES.map(r => `
+              <button data-pick-res="${r}" class="p-2 rounded-xl bg-white border-2 border-amber-700/40 flex flex-col items-center active:scale-95">
+                <span class="text-2xl">${RES_META[r].icon}</span>
+                <span class="text-[10px] font-bold text-amber-950 mt-0.5">${RES_META[r].name.slice(0,4)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="text-center text-xs font-bold text-amber-950">
+            Selecionados: ${chosen.length ? chosen.map(r => RES_META[r].icon).join(' + ') : 'Nenhum'}
+          </div>
+        `;
+        openModal(type === 'yearOfPlenty' ? '🌽 Ano da Fartura' : '💰 Monopólio', html, 'dev_pick');
+        document.querySelectorAll('[data-pick-res]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            chosen.push(btn.dataset.pickRes);
+            if (chosen.length >= needCount) {
+              closeModal();
+              Net.sendAction({ kind: 'PLAY_DEV', cardId, res1: chosen[0], res2: chosen[1] || null });
+            } else {
+              renderPicker();
+            }
+          });
+        });
+      };
+      renderPicker();
+    }
+
+    function openDiscardModal(state) {
+      const me = state.players.find(p => p.id === Net.myId);
+      const needed = state.pendingDiscards[Net.myId];
+      if (!me || !needed) return;
+
+      const render = () => {
+        const picked = sumResources(UI.discardSelection);
+        const html = `
+          <p class="text-xs font-bold text-red-900 bg-red-100 border border-red-300 rounded-xl p-2.5">
+            🎲 Saiu 7! Como você possui mais de 7 cartas, descarte exatamente <strong>${needed}</strong> recurso(s).
+          </p>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${RESOURCES.map(r => `
+              <div class="p-1.5 rounded-xl bg-white border border-amber-700/35 flex flex-col items-center gap-1">
+                <span class="text-xl">${RES_META[r].icon}</span>
+                <span class="text-[10px] font-bold text-amber-800">Tem ${me.resources[r] || 0}</span>
+                <div class="flex items-center gap-1">
+                  <button data-d-dec="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">-</button>
+                  <span class="text-xs font-extrabold w-4 text-center">${UI.discardSelection[r]}</span>
+                  <button data-d-inc="${r}" class="w-6 h-6 rounded bg-amber-900/15 font-bold">+</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <button id="btn-confirm-discard" ${picked === needed ? '' : 'disabled'} class="btn-emerald w-full rounded-xl font-extrabold text-sm">
+            Descartar (${picked}/${needed})
+          </button>
+        `;
+        openModal('😈 Descarte Obrigatório', html, 'discard', false);
+
+        RESOURCES.forEach(r => {
+          document.querySelector(`[data-d-inc="${r}"]`).addEventListener('click', () => {
+            if (UI.discardSelection[r] < (me.resources[r] || 0) && sumResources(UI.discardSelection) < needed) {
+              UI.discardSelection[r]++;
+              render();
+            }
+          });
+          document.querySelector(`[data-d-dec="${r}"]`).addEventListener('click', () => {
+            if (UI.discardSelection[r] > 0) {
+              UI.discardSelection[r]--;
+              render();
+            }
+          });
+        });
+
+        document.getElementById('btn-confirm-discard').addEventListener('click', () => {
+          SoundFX.click();
+          Net.sendAction({ kind: 'DISCARD', resources: { ...UI.discardSelection } });
+          closeModal();
+        });
+      };
+      render();
+    }
+
+    function openStealModal(state) {
+      const victims = state.stealCandidates
+        .map(id => state.players.find(p => p.id === id))
+        .filter(Boolean);
+
+      const html = `
+        <p class="text-xs font-semibold text-amber-900">Escolha de qual colono adjacente ao Ladrão você deseja roubar 1 carta aleatória:</p>
+        <div class="flex flex-col gap-2">
+          ${victims.map(v => `
+            <button data-steal-id="${v.id}" class="w-full p-3 rounded-xl bg-white border-2 border-amber-700/50 flex items-center justify-between font-bold text-amber-950 active:scale-[0.98]">
+              <span class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full" style="background:${v.color.hex}"></span>
+                <span>${escapeHtml(v.avatar)} ${escapeHtml(v.nickname)}</span>
+              </span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-amber-900/15">🃏 ${v.resourceCount} cartas</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+      openModal('😈 Roubar Recurso', html, 'steal', false);
+
+      document.querySelectorAll('[data-steal-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SoundFX.robber();
+          Net.sendAction({ kind: 'STEAL_FROM', targetId: btn.dataset.stealId });
+          closeModal();
+        });
+      });
+    }
+
+    function openRulesModal() {
+      const html = `
+        <div class="flex flex-col gap-2.5 text-xs text-amber-950 leading-relaxed">
+          <div class="p-2.5 rounded-xl bg-white/80 border border-amber-700/30">
+            <div class="font-extrabold text-sm mb-1">🎯 Objetivo</div>
+            Alcance <strong>10 Pontos de Vitória</strong> (ou o limite da sala) no seu turno: Vila = 1★, Cidade = 2★, Maior Estrada (5+) = 2★, Maior Exército (3+ Cavaleiros) = 2★, Cartas de PV = 1★.
+          </div>
+          <div class="p-2.5 rounded-xl bg-white/80 border border-amber-700/30">
+            <div class="font-extrabold text-sm mb-1">🔨 Tabela de Custos</div>
+            <ul class="space-y-1">
+              <li>🛣️ <strong>Estrada:</strong> 1 Madeira 🌲 + 1 Tijolo 🧱</li>
+              <li>🏡 <strong>Vila:</strong> 1🌲 + 1🧱 + 1🐑 + 1🌾</li>
+              <li>🏰 <strong>Cidade:</strong> 2 Trigos 🌾 + 3 Minérios ⛰️</li>
+              <li>📜 <strong>Desenvolvimento:</strong> 1🐑 + 1🌾 + 1⛰️</li>
+            </ul>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white/80 border border-amber-700/30">
+            <div class="font-extrabold text-sm mb-1">🎲 Regra do 7 e Ladrão</div>
+            Quem tiver <strong>mais de 7 cartas</strong> descarta metade (arredondado para baixo). Em seguida, o jogador da vez move o Ladrão para bloquear um terreno e rouba 1 carta de um adversário adjacente.
+          </div>
+          <div class="p-2.5 rounded-xl bg-white/80 border border-amber-700/30">
+            <div class="font-extrabold text-sm mb-1">⚓ Comércio & Portos</div>
+            Troque 4:1 com o Banco, 3:1 em portos genéricos ou 2:1 em portos de recurso específico, ou negocie livremente com outros jogadores.
+          </div>
+        </div>
+      `;
+      openModal('📖 Regras Oficiais de CATAN', html, 'rules');
+    }
+
+    /* =========================================================================
+       9. CONTROLES DE ZOOM / PAN NO TABULEIRO (MOUSE + PINÇA MULTI-TOUCH)
+       ========================================================================= */
+    function initBoardZoomPan() {
+      const svg = document.getElementById('board-svg');
+      const pointers = new Map();
+      let lastPinchDist = null;
+      let lastDrag = null;
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.svg-target')) return;
+        svg.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          lastDrag = { x: e.clientX, y: e.clientY };
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      svg.addEventListener('pointermove', (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size === 1 && lastDrag) {
+          const dx = (e.clientX - lastDrag.x) * (630 / Math.max(svg.clientWidth, 1));
+          const dy = (e.clientY - lastDrag.y) * (590 / Math.max(svg.clientHeight, 1));
+          UI.panX = Math.max(-220, Math.min(220, UI.panX + dx));
+          UI.panY = Math.max(-220, Math.min(220, UI.panY + dy));
+          lastDrag = { x: e.clientX, y: e.clientY };
+          applyBoardTransform();
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist) {
+            UI.zoom = Math.max(0.85, Math.min(2.4, UI.zoom * (dist / lastPinchDist)));
+            applyBoardTransform();
+          }
+          lastPinchDist = dist;
+        }
+      });
+
+      const endPointer = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) lastPinchDist = null;
+        if (pointers.size === 0) lastDrag = null;
+      };
+      svg.addEventListener('pointerup', endPointer);
+      svg.addEventListener('pointercancel', endPointer);
+
+      svg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.9;
+        UI.zoom = Math.max(0.85, Math.min(2.4, UI.zoom * factor));
+        applyBoardTransform();
+      }, { passive: false });
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        UI.zoom = Math.min(2.4, UI.zoom * 1.2);
+        applyBoardTransform();
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        UI.zoom = Math.max(0.85, UI.zoom / 1.2);
+        applyBoardTransform();
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        UI.zoom = 1; UI.panX = 0; UI.panY = 0;
+        applyBoardTransform();
+      });
+    }
+
+    /* =========================================================================
+       10. INICIALIZAÇÃO E EVENT LISTENERS GLOBAIS
+       ========================================================================= */
+    function initApp() {
+      // Renderizar seletor de avatar
+      const avatarPicker = document.getElementById('avatar-picker');
+      const renderAvatars = () => {
+        avatarPicker.innerHTML = AVATARS.map(av => `
+          <button type="button" data-av="${av}"
+            class="h-10 rounded-xl text-xl flex items-center justify-center border ${Session.avatar === av ? 'bg-amber-500/40 border-amber-200 ring-2 ring-amber-300' : 'bg-amber-950/70 border-amber-600/35'}">
+            ${av}
+          </button>
+        `).join('');
+        avatarPicker.querySelectorAll('[data-av]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            SoundFX.click();
+            Session.avatar = btn.dataset.av;
+            saveSession(Session);
+            renderAvatars();
+          });
+        });
+      };
+      renderAvatars();
+
+      // Carregar apelido salvo e código da URL (?room=XXXX)
+      const nickInput = document.getElementById('input-nickname');
+      nickInput.value = Session.nickname || '';
+      nickInput.addEventListener('input', () => {
+        Session.nickname = nickInput.value.trim();
+        saveSession(Session);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam) {
+        document.getElementById('input-room-code').value = roomParam.toUpperCase().slice(0, 4);
+      }
+
+      // Botões Tela Inicial
+      document.getElementById('btn-create-room').addEventListener('click', () => {
+        SoundFX.click();
+        Session.nickname = nickInput.value.trim() || 'Navegador';
+        saveSession(Session);
+        Net.createRoom('p2p');
+      });
+
+      document.getElementById('btn-create-local').addEventListener('click', () => {
+        SoundFX.click();
+        Session.nickname = nickInput.value.trim() || 'Navegador';
+        saveSession(Session);
+        Net.createRoom('local');
+      });
+
+      document.getElementById('btn-join-room').addEventListener('click', () => {
+        SoundFX.click();
+        Session.nickname = nickInput.value.trim() || 'Colono';
+        saveSession(Session);
+        Net.joinRoom(document.getElementById('input-room-code').value);
+      });
+
+      document.getElementById('btn-home-rules').addEventListener('click', openRulesModal);
+      document.getElementById('btn-game-rules').addEventListener('click', openRulesModal);
+
+      // Botões do Lobby
+      document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+        SoundFX.click();
+        Net.cleanup();
+        showScreen('home');
+      });
+
+      document.getElementById('btn-copy-invite').addEventListener('click', () => {
+        SoundFX.click();
+        const base = window.location.href.split('?')[0];
+        const url = `${base}?room=${Net.roomCode}`;
+        const tmp = document.createElement('textarea');
+        tmp.value = url;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        tmp.remove();
+        showToast(copied ? `Link copiado! Código: ${Net.roomCode}` : `Compartilhe o código: ${Net.roomCode}`, 'ok');
+      });
+
+      document.getElementById('btn-add-bot').addEventListener('click', () => {
+        SoundFX.click();
+        Net.sendAction({ kind: 'ADD_BOT' });
+      });
+
+      document.getElementById('setting-map').addEventListener('change', (e) => {
+        Net.sendAction({ kind: 'UPDATE_SETTINGS', mapMode: e.target.value });
+      });
+      document.getElementById('setting-vp').addEventListener('change', (e) => {
+        Net.sendAction({ kind: 'UPDATE_SETTINGS', targetVP: Number(e.target.value) });
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        SoundFX.click();
+        Net.sendAction({ kind: 'START_GAME' });
+      });
+
+      // Botões da Partida
+      document.getElementById('act-roll').addEventListener('click', () => {
+        SoundFX.click();
+        haptic(25);
+        Net.sendAction({ kind: 'ROLL_DICE' });
+      });
+      document.getElementById('act-build').addEventListener('click', () => {
+        SoundFX.click();
+        openBuildModal();
+      });
+      document.getElementById('act-trade').addEventListener('click', () => {
+        SoundFX.click();
+        openTradeModal('bank');
+      });
+      document.getElementById('act-dev').addEventListener('click', () => {
+        SoundFX.click();
+        openDevModal();
+      });
+      document.getElementById('act-end').addEventListener('click', () => {
+        SoundFX.click();
+        UI.buildMode = null;
+        Net.sendAction({ kind: 'END_TURN' });
+      });
+
+      document.getElementById('btn-cancel-mode').addEventListener('click', () => {
+        UI.buildMode = null;
+        if (Net.clientState) {
+          renderGameHUD(Net.clientState);
+          renderBoardSVG(Net.clientState);
+        }
+      });
+
+      // Aceitar / Recusar Troca
+      document.getElementById('btn-trade-accept').addEventListener('click', () => {
+        SoundFX.trade();
+        Net.sendAction({ kind: 'RESPOND_TRADE', accept: true });
+      });
+      document.getElementById('btn-trade-decline').addEventListener('click', () => {
+        SoundFX.click();
+        Net.sendAction({ kind: 'RESPOND_TRADE', accept: false });
+      });
+
+      // Som & Reações
+      document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+        SoundFX.muted = !SoundFX.muted;
+        e.currentTarget.textContent = SoundFX.muted ? '🔇' : '🔊';
+      });
+
+      const reactPop = document.getElementById('reactions-popover');
+      document.getElementById('btn-open-reactions').addEventListener('click', () => {
+        reactPop.classList.toggle('hidden');
+      });
+      reactPop.querySelectorAll('.reaction-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          reactPop.classList.add('hidden');
+          const me = Net.clientState?.players.find(p => p.id === Net.myId);
+          Net.broadcastReaction(btn.dataset.emoji, me ? me.nickname : (Session.nickname || 'Colono'));
+        });
+      });
+
+      // Fim de Jogo
+      document.getElementById('btn-play-again').addEventListener('click', () => {
+        SoundFX.click();
+        Net.sendAction({ kind: 'PLAY_AGAIN' });
+      });
+      document.getElementById('btn-gameover-home').addEventListener('click', () => {
+        SoundFX.click();
+        Net.cleanup();
+        showScreen('home');
+      });
+
+      // Fechar Modal
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget && e.currentTarget.dataset.dismissible === '1') {
+          closeModal();
+        }
+      });
+
+      // Zoom/Pan e Resiliência ao voltar para a aba no celular
+      initBoardZoomPan();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Net.role === 'client' && Net.roomCode) {
+          if (!Net.hostConn || !Net.hostConn.open) {
+            Net.scheduleReconnect();
+          }
+        }
+      });
+
+      // Renderiza dados iniciais vazios
+      document.getElementById('die-1').innerHTML = renderDieSVG(null);
+      document.getElementById('die-2').innerHTML = renderDieSVG(null);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
